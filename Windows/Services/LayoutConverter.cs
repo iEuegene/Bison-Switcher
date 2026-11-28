@@ -34,6 +34,11 @@ public static class LayoutConverter
     /// between them preserved ("nrhu dktexh" → both words). Returns null for very
     /// long values (likely a console/document buffer), so the caller falls back to
     /// the last-word path rather than rewriting the whole thing.</summary>
+    /// <summary>Convert one word the user pointed at with the hotkey. Unlike
+    /// <see cref="Suggest"/> a single letter is enough ("nf" → "та"): the user asked.</summary>
+    public static LayoutSuggestion? ConvertWord(string word)
+        => string.IsNullOrWhiteSpace(word) ? null : Build(word, word, minLetters: 1);
+
     public static LayoutSuggestion? SuggestPhrase(string phrase)
     {
         if (string.IsNullOrWhiteSpace(phrase)) return null;
@@ -43,14 +48,14 @@ public static class LayoutConverter
     /// <summary>Shared core: pick the direction from the letters in <paramref name="unit"/>,
     /// convert the whole unit (spaces and unmapped chars pass through), and splice
     /// it back into <paramref name="fullText"/>.</summary>
-    private static LayoutSuggestion? Build(string unit, string fullText)
+    private static LayoutSuggestion? Build(string unit, string fullText, int minLetters = 3)
     {
         if (unit.Length is 0 or > 240) return null;
 
         // Direction by Latin vs ANY non-Latin script, so it works for any
         // installed layout pair (Cyrillic, Greek, Arabic…), not just Hebrew.
         int letters = unit.Count(char.IsLetter);
-        if (letters < 3) return null;
+        if (letters < minLetters) return null;
         int latin = unit.Count(IsLatin);
         int otherCount = letters - latin;
         if (latin == otherCount) return null;

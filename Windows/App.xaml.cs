@@ -260,29 +260,40 @@ public partial class App : Application
         // from the keystroke buffer: works in every app, a second press flips back.
         if (AutoFix.TryConvertLastWord()) return;
 
-        var field = FocusInspector.Focused();
-        if (field is null) { SystemSounds.Beep.Play(); return; }
-
         // Blind mode: never read or touch a password field.
-        if (field.IsPassword) { SystemSounds.Beep.Play(); return; }
+        if (Privacy?.Sensitive == true) { SystemSounds.Beep.Play(); return; }
 
-        // Convert the whole just-typed phrase (all words, e.g. "nrhu dktexh"),
-        // falling back to the last word for long values (a console/document
-        // buffer we shouldn't rewrite wholesale).
-        var s = LayoutConverter.SuggestPhrase(field.Value) ?? LayoutConverter.Suggest(field.Value);
-        if (s is null || !s.IsMeaningful) { SystemSounds.Beep.Play(); return; }
-
-        // After fixing, switch the keyboard to the corrected text's language so the
-        // user keeps typing in the right layout instead of more gibberish.
-        if (s.ToHkl != IntPtr.Zero) LanguageManager.Switch(s.ToHkl);
-
-        // The text under the caret changed behind auto-fix's back.
+        // The caret was moved (mouse, arrows) or the text was typed earlier: convert
+        // only the word right before the caret, never the whole field.
         AutoFix.Reset();
+        if (CaretWordFixer.ForegroundIsConsole())
+        {
+            FixConsoleLastWord();
+            return;
+        }
+        _ = FixWordAtCaretAsync();
+    }
+
+    private static async Task FixWordAtCaretAsync()
+    {
+        bool ok;
+        try { ok = await CaretWordFixer.FixAsync(); }
+        catch { ok = false; }
+        if (!ok) SystemSounds.Beep.Play();
+    }
+
+    /// <summary>Consoles: Ctrl+C would interrupt the running program, so read the
+    /// buffer through UI Automation and retype just its last word.</summary>
+    private static void FixConsoleLastWord()
+    {
+        var field = FocusInspector.Focused();
+        if (field is null || field.IsPassword) { SystemSounds.Beep.Play(); return; }
+
+        var s = LayoutConverter.Suggest(field.Value);
+        if (s is null || !s.IsMeaningful) { SystemSounds.Beep.Play(); return; }
+        if (s.ToHkl != IntPtr.Zero) LanguageManager.Switch(s.ToHkl);
         UserWords.LearnFromHotkey(s.Original, s.Converted);
 
-        if (FocusInspector.TrySetFocusedValue(s.FullReplacement)) return;
-
-        // Read-only (console/terminal) → keystroke fallback on a background thread.
         System.Threading.Tasks.Task.Run(() =>
             KeystrokeReplacer.ReplaceLastWord(s.Original.Length, s.Converted));
     }
