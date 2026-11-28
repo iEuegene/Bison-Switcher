@@ -33,6 +33,11 @@ public sealed class AutoFixEngine : IDisposable
 
     private sealed record Lists(HashSet<string> Never, HashSet<string> Always, HashSet<string> Excluded);
 
+    /// <summary>The last finished word and the spaces typed after it, so the manual
+    /// hotkey can still reach back to it. <c>Hkl</c> is the layout it is shown in
+    /// now; <c>Converted</c> means it was already rewritten once (no learning).</summary>
+    private sealed record TypedWord(List<Stroke> Keys, IntPtr Hkl, int Trailing, bool Converted);
+
     private readonly NativeMethods.LowLevelKeyboardProc _kbProc;
     private readonly NativeMethods.LowLevelKeyboardProc _mouseProc; // same signature
     private IntPtr _kbHook = IntPtr.Zero, _mouseHook = IntPtr.Zero;
@@ -52,6 +57,10 @@ public sealed class AutoFixEngine : IDisposable
     private int _spellSlow;        // checks over budget; 3 of them suspend spelling for the session
     private const uint WM_APP_WARM_SPELL = 0x8001;
     private LastFix? _last;
+    private TypedWord? _typed;     // last finished word, for the manual hotkey
+    private bool _manual;          // current word was converted by the hotkey: auto-fix leaves it alone
+    private IntPtr _manualHkl;     // ...and the layout it is shown in now
+    private IntPtr _fixedToHkl;    // layout of the word auto-fix just typed (0: merged/spell fix)
 
     private static readonly uint OwnPid = (uint)Environment.ProcessId;
     private readonly Dictionary<IntPtr, string> _langCache = new();
@@ -235,6 +244,8 @@ public sealed class AutoFixEngine : IDisposable
         _last = null;
         _capPending = false;
         _lastChar = '\0';
+        _typed = null;
+        _manual = false;
     }
 
     private void MarkDirtyLocked()
@@ -244,6 +255,8 @@ public sealed class AutoFixEngine : IDisposable
         _prev = null;
         _last = null;
         _capPending = false;
+        _typed = null;
+        _manual = false;
     }
 
     // ---------------------------------------------------------------- hooks
@@ -321,7 +334,8 @@ public sealed class AutoFixEngine : IDisposable
                 or NativeMethods.VK_LWIN or NativeMethods.VK_RWIN)
             return false;
 
-        if (!AppSettings.Current.AutoFixEnabled && !AppSettings.Current.AutoCapitalize) return false;
+        // No early exit when auto-fix is off: the manual hotkey converts from this
+        // same buffer, so keep tracking the word. OnBoundary checks the settings.
 
         // Password field: don't even buffer the keys.
         if (App.Privacy?.Sensitive == true)
@@ -350,8 +364,17 @@ public sealed class AutoFixEngine : IDisposable
             _last = null;
             _capPending = false;   // deleting the capital lets you retype it lower-case
             _lastChar = '\0';
-            if (_word.Count > 0) _word.RemoveAt(_word.Count - 1);
-            else { _dirty = true; _prev = null; } // backspacing into older text
+            if (_word.Count > 0)
+            {
+                _word.RemoveAt(_word.Count - 1);
+                if (_word.Count == 0) _manual = false;
+            }
+            else
+            {
+                _dirty = true; _prev = null; // backspacing into older text
+                // Deleting one of the spaces after the last word keeps it reachable.
+                _typed = _typed is { Trailing: > 1 } t ? t with { Trailing = t.Trailing - 1 } : null;
+            }
             return false;
         }
 
@@ -364,6 +387,7 @@ public sealed class AutoFixEngine : IDisposable
 
         if (IsWordKey((uint)vk))
         {
+            _typed = null; // a new word starts: the previous one is out of reach
             if (_capPending && _word.Count == 0 && !_dirty && TryCapitalize((uint)vk, ch))
                 return true;
             _capPending = false;
@@ -454,6 +478,10 @@ public sealed class AutoFixEngine : IDisposable
 
     private bool OnBoundary(ushort boundaryVk)
     {
+        // More spaces after a finished word: the hotkey can still reach back to it.
+        if (boundaryVk == NativeMethods.VK_SPACE && _word.Count == 0 && _typed is { } t0)
+            _typed = t0 with { Trailing = t0.Trailing + 1 };
+
         // Extra spaces after ". " keep the capital pending.
         if (boundaryVk == NativeMethods.VK_SPACE && _capPending && _word.Count == 0 && !_dirty)
             return false;
@@ -463,11 +491,14 @@ public sealed class AutoFixEngine : IDisposable
 
         bool fixedIt;
         _lastInserted = null;
-        try { fixedIt = AppSettings.Current.AutoFixEnabled && TryFix(boundaryVk); }
+        _fixedToHkl = IntPtr.Zero;
+        // A word the user converted with the hotkey is their call: hands off.
+        try { fixedIt = AppSettings.Current.AutoFixEnabled && !_manual && TryFix(boundaryVk); }
         catch { fixedIt = false; }
 
         // Right layout, wrong letters: the Windows spell checker gets a say.
-        if (!fixedIt && shown != null && AppSettings.Current.SpellCheckEnabled)
+        if (!fixedIt && !_manual && shown != null && AppSettings.Current.SpellCheckEnabled
+            && (AppSettings.Current.AutoFixEnabled || AppSettings.Current.AutoCapitalize))
         {
             try { fixedIt = TrySpell(boundaryVk, shown); }
             catch { fixedIt = false; }
@@ -487,10 +518,28 @@ public sealed class AutoFixEngine : IDisposable
         {
             // Remember a short clean word followed by Space: if the NEXT word gets
             // fixed, this one was very likely typed in the same wrong layout.
-            _prev = boundaryVk == NativeMethods.VK_SPACE && !_dirty && _word.Count is > 0 and <= 3
+            _prev = boundaryVk == NativeMethods.VK_SPACE && !_dirty && !_manual && _word.Count is > 0 and <= 3
                 ? new PrevWord(new List<Stroke>(_word), LanguageManager.CurrentHkl())
                 : null;
         }
+
+        // Keep the finished word for the manual hotkey (Space only: after Tab or
+        // Enter the caret has left the line or the field).
+        if (boundaryVk != NativeMethods.VK_SPACE) _typed = null;
+        else if (_word.Count > 0)
+        {
+            if (_dirty) _typed = null;
+            else if (!fixedIt)
+                _typed = new TypedWord(new List<Stroke>(_word),
+                    _manual ? _manualHkl : LanguageManager.CurrentHkl(), 1, _manual);
+            else
+                _typed = _fixedToHkl != IntPtr.Zero
+                    ? new TypedWord(new List<Stroke>(_word), _fixedToHkl, 1, true)
+                    : null;
+        }
+        // (_word empty: _typed already counted this space above.)
+
+        _manual = false;
         _word.Clear();
         _dirty = false;
         return fixedIt;
@@ -560,6 +609,7 @@ public sealed class AutoFixEngine : IDisposable
         LanguageManager.Switch(other.Hkl);
         Interlocked.Increment(ref _fixCount);
         _lastInserted = inserted;
+        if (removed == typed) _fixedToHkl = other.Hkl; // only this word on screen, now in the other layout
         LastFixText = $"{removed} → {inserted}";
 
         _prev = null;
@@ -624,6 +674,8 @@ public sealed class AutoFixEngine : IDisposable
             _word.Clear();
             _dirty = false;
             _prev = null;
+            // The word is back as typed: another press flips it again.
+            if (_typed is { } t) _typed = t with { Hkl = f.FromHkl };
         }
 
         // The hotkey's Ctrl/Alt are still held: injected Backspaces would become
@@ -648,6 +700,87 @@ public sealed class AutoFixEngine : IDisposable
 
         if (AppSettings.Current.AutoFixLearnFromUndo && UserWords.AddNever(f.LearnKey))
             Undone?.Invoke(f.LearnKey);
+        RaiseStateChanged();
+        return true;
+    }
+
+    /// <summary>The manual hotkey with nothing to undo: rewrite the word just typed
+    /// (or the one right before the spaces just typed) in the other layout. Works
+    /// from the buffered keystrokes, so it needs no UI Automation and behaves the
+    /// same in every app; a second press flips the word back. Returns false when
+    /// there is no clean word to convert (the caller then falls back to reading
+    /// the field). UI thread.</summary>
+    public bool TryConvertLastWord()
+    {
+        if (App.Privacy?.Sensitive == true) return false;
+        var fg = App.AppEnforcer;
+        fg.RefreshCurrent();
+        if (fg.CurrentPid == OwnPid) return false;
+        if (fg.CurrentIsElevated && !Environment.IsPrivilegedProcess) return false;
+
+        string typed, alt;
+        int trailing;
+        IntPtr to;
+        bool learn;
+        lock (_gate)
+        {
+            List<Stroke> keys;
+            IntPtr from;
+            bool atCaret;
+            if (!_dirty && _word.Count > 0)
+            {
+                keys = _word;
+                from = _manual ? _manualHkl : LanguageManager.CurrentHkl();
+                trailing = 0;
+                learn = !_manual;
+                atCaret = true;
+            }
+            else if (_typed is { } t)
+            {
+                keys = t.Keys;
+                from = t.Hkl;
+                trailing = t.Trailing;
+                learn = !t.Converted;
+                atCaret = false;
+            }
+            else return false;
+
+            bool fromLatin = LanguageManager.IsLatin(from);
+            var other = LanguageManager.Enabled().FirstOrDefault(l => LanguageManager.IsLatin(l.Hkl) != fromLatin);
+            if (other is null) return false;
+            string? a = Render(keys, from), b = Render(keys, other.Hkl);
+            if (a is null || b is null || a == b) return false;
+            typed = a;
+            alt = b;
+            to = other.Hkl;
+
+            if (atCaret) { _manual = true; _manualHkl = to; }
+            else _typed = _typed! with { Hkl = to, Converted = true };
+            _last = null;
+            _prev = null;
+        }
+
+        // Address-bar inline autocomplete selects a tail after the caret.
+        bool addressBar = trailing == 0 && App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
+        int back = typed.Length + trailing;
+        string text = alt + new string(' ', trailing);
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            // A Ctrl/Alt/Shift still held would turn the Backspaces into shortcuts.
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (ModifierHeld() || (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0)
+            {
+                if (sw.ElapsedMilliseconds > 1500) return;
+                Thread.Sleep(10);
+            }
+            KeystrokeReplacer.SendReplacement(back, text, deleteFirst: addressBar);
+            LanguageManager.Switch(to);
+        });
+
+        LastDecision = $"hotkey: {typed} → {alt}";
+        LastWord = new WordInfo(typed, alt, true, "hotkey");
+        LastFixText = $"{typed} → {alt}";
+        if (learn) UserWords.LearnFromHotkey(typed, alt);
         RaiseStateChanged();
         return true;
     }

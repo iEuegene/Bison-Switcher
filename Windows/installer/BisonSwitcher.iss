@@ -4,7 +4,7 @@
 ; Per-user install: no admin rights, no UAC prompt.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.6.1"
+  #define MyAppVersion "1.7.0"
 #endif
 #define MyAppName "Bison Switcher"
 #define MyAppExeName "BisonSwitcher.exe"

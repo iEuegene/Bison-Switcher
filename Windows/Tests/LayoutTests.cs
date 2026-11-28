@@ -110,3 +110,23 @@ public class LanguageManagerTests
     public void IsLatinLanguage_NonLatinScripts(string code)
         => Assert.False(LanguageManager.IsLatinLanguage(code));
 }
+
+public class HotkeyNameTests
+{
+    [Theory]
+    [InlineData(0u, 0x21u, "PageUp")]
+    [InlineData(0u, 0x7Bu, "F12")]
+    [InlineData(0x0003u, 0x4Bu, "Ctrl+Alt+K")] // MOD_ALT | MOD_CONTROL
+    public void Describe_NamesKeys(uint mods, uint vk, string expected)
+        => Assert.Equal(expected, HotkeyManager.Describe(mods, vk));
+
+    [Theory]
+    [InlineData(0x21u, true)]  // PageUp, as in dotSwitcher
+    [InlineData(0x2Du, true)]  // Insert
+    [InlineData(0x70u, true)]  // F1
+    [InlineData(0x41u, false)] // A: would eat a letter
+    [InlineData(0x20u, false)] // Space
+    [InlineData(0x0Du, false)] // Enter
+    public void AllowsNoModifier_OnlyNonTypingKeys(uint vk, bool expected)
+        => Assert.Equal(expected, HotkeyManager.AllowsNoModifier(vk));
+}
