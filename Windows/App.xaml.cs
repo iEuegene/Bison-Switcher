@@ -256,6 +256,10 @@ public partial class App : Application
         // Right after an auto-fix the hotkey means "no, put it back".
         if (AutoFix.TryUndoLast()) return;
 
+        // The word just typed (or the one before the spaces just typed), straight
+        // from the keystroke buffer: works in every app, a second press flips back.
+        if (AutoFix.TryConvertLastWord()) return;
+
         var field = FocusInspector.Focused();
         if (field is null) { SystemSounds.Beep.Play(); return; }
 

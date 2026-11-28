@@ -58,7 +58,8 @@ public partial class MainWindow : Window
 
         try { Icon = ToImageSource(TrayIcons.Normal); } catch { }
 
-        HotkeyText.Text = App.Hotkey.DisplayString;
+        RefreshHotkeyStatus();
+        IsVisibleChanged += (_, _) => { if (IsVisible && !_recording) RefreshHotkeyStatus(); };
         AutoLangCheck.IsChecked = App.Enforcer.Enabled;
         AddressBarCheck.IsChecked = App.Enforcer.AddressBarEnabled;
 
@@ -510,17 +511,27 @@ public partial class MainWindow : Window
         if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt)) fs |= NativeMethods.MOD_ALT;
         if (Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift)) fs |= NativeMethods.MOD_SHIFT;
         if (Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin)) fs |= NativeMethods.MOD_WIN;
-        if (fs == 0) return; // require a modifier
+        uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+        // Letters, digits, Space… need a modifier; PageUp, Insert, Pause, F-keys may go alone.
+        if (fs == 0 && !HotkeyManager.AllowsNoModifier(vk)) return;
 
-        App.Hotkey.Update(fs, (uint)KeyInterop.VirtualKeyFromKey(key));
+        App.Hotkey.Update(fs, vk);
         StopRecording();
+    }
+
+    private void RefreshHotkeyStatus()
+    {
+        HotkeyText.Text = App.Hotkey.DisplayString;
+        HotkeyStatus.Visibility = App.Hotkey.IsRegistered ? Visibility.Collapsed : Visibility.Visible;
+        HotkeyStatus.Text = $"{App.Hotkey.DisplayString} зараз зайнята іншою програмою (наприклад, dotSwitcher). " +
+                            "Закрийте її, і BS підхопить клавішу сам за кілька секунд.";
     }
 
     private void StopRecording()
     {
         _recording = false;
         RecordButton.Content = "Змінити…";
-        HotkeyText.Text = App.Hotkey.DisplayString;
+        RefreshHotkeyStatus();
         RefreshUndoHint();
     }
 

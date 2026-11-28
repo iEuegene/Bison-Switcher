@@ -726,7 +726,7 @@
                             </DockPanel>
                             <TextBlock Style="{StaticResource StepText}" Margin="26,0,0,6">
                                 <Run FontWeight="SemiBold" Foreground="{StaticResource LimeBrush}" Text="Виключення"/>
-                                <Run Text="— BS перестане виправляти слова в цій програмі. Для ігор, редакторів коду й програм, де літери працюють як гарячі клавіші. Хоткей Ctrl+Alt+K там і далі працює."/>
+                                <Run Text="— BS перестане виправляти слова в цій програмі. Для ігор, редакторів коду й програм, де літери працюють як гарячі клавіші. Хоткей ручного виправлення там і далі працює."/>
                             </TextBlock>
                             <TextBlock Style="{StaticResource StepText}" Margin="26,0,0,12">
                                 <Run FontWeight="SemiBold" Foreground="{StaticResource LimeBrush}" Text="Розкладка для програми"/>
@@ -802,13 +802,14 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource H2}" Text="Хоткей ручного виправлення" Margin="0,0,0,4"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14" Text="Переписує останнє слово в полі в іншій розкладці — там, де автоматика промовчала."/>
+                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14" Text="Переписує останнє набране слово в іншій розкладці, навіть якщо після нього вже стоїть пробіл. Натисніть ще раз, щоб повернути як було. Працює в будь-якій програмі. Можна призначити й окрему клавішу без Ctrl чи Alt: PageUp, PageDown, Insert, Pause або F1–F24."/>
                             <StackPanel Orientation="Horizontal">
                                 <Border Background="#0B2A20" BorderBrush="#2E5E4C" BorderThickness="1" CornerRadius="12" Padding="14,8">
                                     <TextBlock x:Name="HotkeyText" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="13" Foreground="#F0FC7E"/>
                                 </Border>
                                 <Button x:Name="RecordButton" Style="{StaticResource Ghost}" Content="Змінити…" Margin="10,0,0,0" Click="RecordButton_Click"/>
                             </StackPanel>
+                            <TextBlock x:Name="HotkeyStatus" Style="{StaticResource RowDesc}" Margin="0,10,0,0" Foreground="#FFB86B" TextWrapping="Wrap" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
 
