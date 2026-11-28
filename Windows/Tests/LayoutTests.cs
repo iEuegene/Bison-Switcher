@@ -130,3 +130,25 @@ public class HotkeyNameTests
     public void AllowsNoModifier_OnlyNonTypingKeys(uint vk, bool expected)
         => Assert.Equal(expected, HotkeyManager.AllowsNoModifier(vk));
 }
+
+public class CaretWordTests
+{
+    [Theory]
+    [InlineData("Gthtdshrf", "Gthtdshrf", "")]
+    [InlineData("Gthtdshrf ", "Gthtdshrf", " ")]
+    [InlineData("Привіт ghbdsn", "ghbdsn", "")]
+    [InlineData("Привіт ghbdsn  ", "ghbdsn", "  ")]
+    [InlineData("    rf;e", "rf;e", "")]           // ж typed as ';' stays inside the word
+    public void SplitTail_TakesOnlyTheWordBeforeTheCaret(string line, string word, string trailing)
+    {
+        Assert.True(CaretWordFixer.SplitTail(line, out var w, out var t));
+        Assert.Equal(word, w);
+        Assert.Equal(trailing, t);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void SplitTail_NoWord(string line)
+        => Assert.False(CaretWordFixer.SplitTail(line, out _, out _));
+}

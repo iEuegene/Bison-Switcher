@@ -61,7 +61,46 @@ public static class KeystrokeReplacer
         return sent == arr.Length;
     }
 
-    private static NativeMethods.INPUT Key(ushort vk, char ch, bool keyUp, bool unicode = false) => new()
+    /// <summary>Presses a key with modifiers held (e.g. Shift+Home, Ctrl+C) as one
+    /// SendInput batch. Navigation keys need the extended flag, or with Num Lock on
+    /// they arrive as numpad digits.</summary>
+    public static bool SendChord(ushort vk, bool extended, params ushort[] modifiers)
+    {
+        var inputs = new List<NativeMethods.INPUT>();
+        foreach (var m in modifiers) inputs.Add(Key(m, '\0', false));
+        inputs.Add(Key(vk, '\0', false, extended: extended));
+        inputs.Add(Key(vk, '\0', true, extended: extended));
+        for (int i = modifiers.Length - 1; i >= 0; i--) inputs.Add(Key(modifiers[i], '\0', true));
+        var arr = inputs.ToArray();
+        return NativeMethods.SendInput((uint)arr.Length, arr,
+            System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.INPUT>()) == arr.Length;
+    }
+
+    /// <summary>Right arrow (collapses a selection to its end, i.e. back to the
+    /// caret), then N backspaces and the text, as one batch.</summary>
+    public static bool CollapseAndReplace(int backspaces, string text)
+    {
+        var inputs = new List<NativeMethods.INPUT>
+        {
+            Key((ushort)NativeMethods.VK_RIGHT, '\0', false, extended: true),
+            Key((ushort)NativeMethods.VK_RIGHT, '\0', true, extended: true),
+        };
+        for (int i = 0; i < backspaces; i++)
+        {
+            inputs.Add(Key(NativeMethods.VK_BACK, '\0', false));
+            inputs.Add(Key(NativeMethods.VK_BACK, '\0', true));
+        }
+        foreach (var ch in text)
+        {
+            inputs.Add(Key(0, ch, false, unicode: true));
+            inputs.Add(Key(0, ch, true, unicode: true));
+        }
+        var arr = inputs.ToArray();
+        return NativeMethods.SendInput((uint)arr.Length, arr,
+            System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.INPUT>()) == arr.Length;
+    }
+
+    private static NativeMethods.INPUT Key(ushort vk, char ch, bool keyUp, bool unicode = false, bool extended = false) => new()
     {
         type = NativeMethods.INPUT_KEYBOARD,
         u = new NativeMethods.InputUnion
@@ -71,7 +110,8 @@ public static class KeystrokeReplacer
                 wVk = unicode ? (ushort)0 : vk,
                 wScan = unicode ? ch : (ushort)0,
                 dwFlags = (unicode ? NativeMethods.KEYEVENTF_UNICODE : 0)
-                          | (keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0),
+                          | (keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0)
+                          | (extended ? NativeMethods.KEYEVENTF_EXTENDEDKEY : 0),
                 time = 0,
                 dwExtraInfo = NativeMethods.KRIGHT_MARKER,
             }

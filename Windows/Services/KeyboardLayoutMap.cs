@@ -21,16 +21,23 @@ public static class KeyboardLayoutMap
 
     public static string? Convert(string text, IntPtr fromHkl, IntPtr toHkl)
     {
-        var fromReverse = ReverseMap(fromHkl);   // char -> vk
-        var toForward = ForwardMap(toHkl);        // vk -> char
-        if (fromReverse.Count == 0 || toForward.Count == 0) return null;
+        // Both the plain and the Shift layer: "Gthtdshrf" must become "Перевірка",
+        // and '{' ':' '"' '<' '>' are Х Ж Є Б Ю typed with Shift.
+        var fromPlain = ReverseMap(fromHkl, shift: false);   // char -> vk
+        var fromShift = ReverseMap(fromHkl, shift: true);
+        var toPlain = ForwardMap(toHkl);                      // vk -> char
+        var toShift = ShiftedMap(toHkl);
+        if (fromPlain.Count == 0 || toPlain.Count == 0) return null;
 
         var sb = new StringBuilder(text.Length);
         bool changed = false;
         foreach (var ch in text)
         {
-            if (fromReverse.TryGetValue(ch, out var vk) &&
-                toForward.TryGetValue(vk, out var mapped) && mapped.Length > 0)
+            string? mapped = null;
+            if (fromPlain.TryGetValue(ch, out var vk)) toPlain.TryGetValue(vk, out mapped);
+            else if (fromShift.TryGetValue(ch, out vk)) toShift.TryGetValue(vk, out mapped);
+
+            if (mapped is { Length: > 0 })
             {
                 if (mapped[0] != ch) changed = true;
                 sb.Append(mapped[0]);
@@ -73,10 +80,10 @@ public static class KeyboardLayoutMap
         return map;
     }
 
-    private static Dictionary<char, uint> ReverseMap(IntPtr hkl)
+    private static Dictionary<char, uint> ReverseMap(IntPtr hkl, bool shift)
     {
         var map = new Dictionary<char, uint>();
-        foreach (var kv in ForwardMap(hkl))
+        foreach (var kv in shift ? ShiftedMap(hkl) : ForwardMap(hkl))
             if (kv.Value.Length == 1 && !map.ContainsKey(kv.Value[0]))
                 map[kv.Value[0]] = kv.Key;
         return map;

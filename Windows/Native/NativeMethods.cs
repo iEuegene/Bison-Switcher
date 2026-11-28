@@ -151,7 +151,9 @@ internal static class NativeMethods
     public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
     public const int INPUT_KEYBOARD = 1;
-    public const uint KEYEVENTF_KEYUP = 0x0002, KEYEVENTF_UNICODE = 0x0004;
+    public const uint KEYEVENTF_KEYUP = 0x0002, KEYEVENTF_UNICODE = 0x0004, KEYEVENTF_EXTENDEDKEY = 0x0001;
+    public const int VK_HOME = 0x24, VK_RIGHT = 0x27, VK_C = 0x43;
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     public const ushort VK_BACK = 0x08;
 
     // Marker placed in dwExtraInfo so our own injected events are recognizable.
