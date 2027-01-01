@@ -87,6 +87,10 @@ public class UiScreenshots
         var layout = LanguageManager.Enabled()[0];
         s.AppLanguageRules.Add(new AppLanguageRule
             { AppName = "Telegram", ExePath = "", HklValue = (long)layout.Hkl, LayoutName = layout.Name });
+        s.SpellCheckEnabled = s.SmoothScrollEnabled = true;
+        const BindingFlags field = BindingFlags.NonPublic | BindingFlags.Instance;
+        typeof(AutoFixEngine).GetField("_fixCount", field)!.SetValue(App.AutoFix, 24);
+        typeof(AutoFixEngine).GetField("_undoCount", field)!.SetValue(App.AutoFix, 2);
         typeof(AutoFixEngine).GetProperty(nameof(AutoFixEngine.LastChange))!
             .SetValue(App.AutoFix, new AutoFixEngine.Change("ghbdsn", "привіт", "ghbdsn"));
     }
@@ -104,7 +108,7 @@ public class UiScreenshots
     private static void Save(Window w, string path)
     {
         var root = (FrameworkElement)w.Content;
-        var bmp = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var bmp = new RenderTargetBitmap((int)root.ActualWidth * 2, (int)root.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
         bmp.Render(root);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bmp));
