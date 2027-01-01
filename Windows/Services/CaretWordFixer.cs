@@ -190,12 +190,28 @@ public static class CaretWordFixer
         uint seq = NativeMethods.GetClipboardSequenceNumber();
         KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_C, false, (ushort)NativeMethods.VK_CONTROL);
         var sw = Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < (adjust?.Invoke() ?? waitMs))
+        uint last = seq;
+        long changedAt = 0;
+        while (sw.ElapsedMilliseconds < (adjust?.Invoke() ?? waitMs) || (last != seq && sw.ElapsedMilliseconds < waitMs + 300))
         {
-            Thread.Sleep(5);
-            if (NativeMethods.GetClipboardSequenceNumber() != seq && ReadClipboardText() is { } t) return t;
+            Thread.Sleep(2);
+            uint now = NativeMethods.GetClipboardSequenceNumber();
+            if (now != last) (last, changedAt) = (now, sw.ElapsedMilliseconds);
+            if (last == seq) continue;
+            // OLE apps first only promise the text and write it some 10 ms later. Opening the
+            // clipboard in between locks them out of it while we wait for them to answer, and
+            // both sides stand still for a second. So let such an app finish.
+            if (sw.ElapsedMilliseconds - changedAt < 30 && OwnedByOle()) continue;
+            if (ReadClipboardText() is { } t) return t;
         }
         return null;
+    }
+
+    private static bool OwnedByOle()
+    {
+        var cls = new StringBuilder(64);
+        NativeMethods.GetClassName(NativeMethods.GetClipboardOwner(), cls, cls.Capacity);
+        return cls.ToString() == "CLIPBRDWNDCLASS";
     }
 
     /// <summary>Code editors answer Ctrl+C without a selection with the whole current line,

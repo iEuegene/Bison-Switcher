@@ -42,7 +42,14 @@ internal static class LiveTextCheck
             log.AppendLine($"{(ok && box.Text == expected ? "ok" : "FAIL")}  {name}: {ms} ms"
                 + (box.Text == expected ? "" : $"  got [{box.Text}]"));
         }
-        void Put(string text, int start, int length) { box.Text = text; box.Select(start, length); }
+        void Put(string text, int start, int length)
+        {
+            box.Text = text;
+            box.Select(start, length);
+            // The user would have clicked or typed to get here.
+            var f = typeof(AutoFixEngine).GetField("_activity", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            f.SetValue(App.AutoFix, (int)f.GetValue(App.AutoFix)! + 1);
+        }
         void Selected(bool possible)
         {
             var g = (SelectionGuess)typeof(AutoFixEngine)
