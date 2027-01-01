@@ -99,6 +99,20 @@ jobs:
           Start-Sleep 8
           if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'admin mode: expected one running copy after the update' }
           if ((Get-ScheduledTaskInfo -TaskName $task).LastRunTime -lt (Get-Date).AddMinutes(-5)) { throw 'the update did not start BS through the admin task' }
+          # An update started from BS that the task itself has started: the installer is then a
+          # child of that task, and the task must still be able to start BS again.
+          $log = "$env:RUNNER_TEMP\task.log"; $ps1 = "$env:RUNNER_TEMP\task.ps1"
+          $full = (Resolve-Path $setup).Path
+          @"
+          Add-Content '$log' run
+          if (@(Get-Content '$log').Count -eq 1) { Start-Process '$full' '/SILENT /SUPPRESSMSGBOXES /NORESTART'; Start-Sleep 1 }
+          "@ | Set-Content $ps1
+          Register-ScheduledTask -Force -TaskName $task -RunLevel Highest `
+            -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps1`"") `
+            -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew) | Out-Null
+          Start-ScheduledTask -TaskName $task
+          Start-Sleep 45
+          if (@(Get-Content $log).Count -ne 2) { throw "the task ran $(@(Get-Content $log).Count) time(s), expected 2" }
           Silent "$env:LOCALAPPDATA\Programs\BisonSwitcher\unins000.exe"
           Start-Sleep 3
           if (Test-Path $exe) { throw 'the exe is still there after uninstall' }

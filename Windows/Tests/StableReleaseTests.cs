@@ -39,6 +39,14 @@ public class StableReleaseTests
     public void GoogleSheets_InOtherLanguages(string title)
         => Assert.True(CaretWordFixer.IsSpreadsheet(title, "Chrome_WidgetWin_1", ""));
 
+    [Theory]
+    [InlineData("Привіт\t", true)]
+    [InlineData("Привіт\tсвіт\r\n", true)]
+    [InlineData("\t\tint ghbdsn", false)]
+    [InlineData("просто ghbdsn ", false)]
+    public void Cells_AreNotALine(string copied, bool cells)
+        => Assert.Equal(cells, CaretWordFixer.LooksLikeCells(copied));
+
     /// <summary>A server that drops one connection half-way. The file must still come out whole.</summary>
     [Fact]
     public async Task Update_SurvivesADroppedConnection()

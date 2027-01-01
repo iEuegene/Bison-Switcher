@@ -125,13 +125,27 @@ begin
   Result := (FirstInstall or not WizardSilent()) and not AdminTaskExists();
 end;
 
+function GetCurrentProcessId(): LongWord; external 'GetCurrentProcessId@kernel32.dll stdcall';
+function ProcessIdToSessionId(Pid: LongWord; var Session: LongWord): Boolean;
+  external 'ProcessIdToSessionId@kernel32.dll stdcall';
+
+{ Only copies in this session: another Windows account runs its own BS from its own folder. }
+function KillArgs(const Exe: String): String;
+var
+  Session: LongWord;
+begin
+  Result := '/F /IM ' + Exe;
+  if ProcessIdToSessionId(GetCurrentProcessId(), Session) then
+    Result := Result + ' /FI "SESSION eq ' + IntToStr(Session) + '"';
+end;
+
 { Closes one exe by name. False if a copy is running and Windows did not let us close it. }
 function Kill(const Exe: String): Boolean;
 var
   Code: Integer;
 begin
   { 0 = closed, 128 = not running }
-  Result := Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ' + Exe, '', SW_HIDE, ewWaitUntilTerminated, Code)
+  Result := Exec(ExpandConstant('{sys}\taskkill.exe'), KillArgs(Exe), '', SW_HIDE, ewWaitUntilTerminated, Code)
             and ((Code = 0) or (Code = 128));
 end;
 
@@ -153,8 +167,10 @@ begin
             ewWaitUntilTerminated, Code);
 end;
 
-const
-  KillCommand = 'taskkill /F /IM {#MyAppExeName} & taskkill /F /IM BisonSwitcherPortable.exe';
+function KillCommand(): String;
+begin
+  Result := 'taskkill ' + KillArgs('{#MyAppExeName}') + ' & taskkill ' + KillArgs('BisonSwitcherPortable.exe');
+end;
 
 { The exe is locked while it runs. In admin mode a normal installer may not close it. }
 function StopRunningApp(): Boolean;
@@ -262,8 +278,11 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     { Here and not earlier: until now the user could still say no. }
-    if not UninstallSilent() then
-      ClearAdminMode();
+    if not UninstallSilent() and not ClearAdminMode() then
+    begin
+      MsgBox('Bison Switcher працює з правами адміністратора. Без вашого дозволу його не можна ані закрити, ані видалити. Нічого не видалено.', mbError, MB_OK);
+      Abort();
+    end;
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'BisonSwitcher');
   end;
 

@@ -395,7 +395,10 @@ public sealed class AutoFixEngine : IDisposable
             {
                 var k = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
                 bool swallow;
-                long started = Environment.TickCount64;
+                // From the key press itself: it may have waited for this thread. An odd time stamp
+                // (some remote tools) must not switch auto-fix off.
+                uint waited = unchecked((uint)Environment.TickCount - k.time);
+                long started = Environment.TickCount64 - (waited < 5000 ? waited : 0);
                 lock (_gate)
                 {
                     _keyAt = started;
