@@ -91,8 +91,25 @@ internal static class LiveTextCheck
         await Step("case, two lines 1", CaretWordFixer.ChangeCaseAsync, "Один\r\nДва");
         await Step("case, two lines 2", CaretWordFixer.ChangeCaseAsync, "ОДИН\r\nДВА");
 
-        bool kept = Clipboard.GetText() == "clipboard of the user";
-        log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back");
+        string now = Clipboard.GetText();
+        bool kept = now == "clipboard of the user";
+        log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back" + (kept ? "" : $" [{now}] formats: {string.Join(", ", Clipboard.GetDataObject()?.GetFormats(false) ?? Array.Empty<string>())}"));
+
+        // The same many times in a row: losing the clipboard once in a while is the kind of
+        // thing a single run doesn't show.
+        int lost = 0, wrong = 0;
+        string firstLoss = "";
+        for (int i = 0; i < 40; i++)
+        {
+            Clipboard.SetText($"user text {i}");
+            Put("один ghbdsn", 11, 0); Selected(i % 2 == 0);
+            bool ok = await CaretWordFixer.FixAsync();
+            await Task.Delay(20);
+            if (ok ? box.Text != "один привіт" : box.Text != "один ghbdsn") wrong++;
+            now = Clipboard.GetText();
+            if (now != $"user text {i}") { lost++; if (firstLoss == "") firstLoss = $" first: #{i} ok={ok} [{now}]"; }
+        }
+        log.AppendLine($"{(lost == 0 && wrong == 0 ? "ok" : "FAIL")}  40 in a row: clipboard lost {lost}, text wrong {wrong}{firstLoss}");
 
         var picture = new System.Windows.Media.Imaging.WriteableBitmap(7, 5, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
         Clipboard.SetImage(picture);

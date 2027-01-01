@@ -482,13 +482,21 @@ public static class CaretWordFixer
         foreach (var f in formats.OrderBy(f => f == System.Windows.DataFormats.UnicodeText ? 0 : 1))
         {
             if (sw.ElapsedMilliseconds > (any ? SaveBudgetMs : 2 * SaveBudgetMs)) break;
-            try
+            bool text = f == System.Windows.DataFormats.UnicodeText, got = false;
+            // Clipboard history and managers open the clipboard for a moment after every copy.
+            // The text must not get lost over that while some lesser format is saved.
+            for (int i = 0; i < (text ? 10 : 1) && !got; i++)
             {
-                if (src.GetData(f, false) is not { } d) continue;
-                copy.SetData(f, d, false);
-                any = true;
+                if (i > 0) Thread.Sleep(15);
+                try
+                {
+                    if (src.GetData(f, false) is not { } d) continue;
+                    copy.SetData(f, d, false);
+                    any = got = true;
+                }
+                catch { }
             }
-            catch { }
+            if (text && !got) return null;
         }
         return any ? copy : null;
     }
