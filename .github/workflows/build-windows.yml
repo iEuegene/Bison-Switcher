@@ -107,11 +107,13 @@ jobs:
           Add-Content '$log' run
           if (@(Get-Content '$log').Count -eq 1) { Start-Process '$full' '/SILENT /SUPPRESSMSGBOXES /NORESTART'; Start-Sleep 1 }
           "@ | Set-Content $ps1
-          Register-ScheduledTask -Force -TaskName $task -RunLevel Highest `
+          Register-ScheduledTask -Force -TaskName $task `
+            -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest) `
             -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps1`"") `
             -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew) | Out-Null
           Start-ScheduledTask -TaskName $task
           Start-Sleep 45
+          Get-ScheduledTaskInfo -TaskName $task | Format-List LastRunTime, LastTaskResult
           if (@(Get-Content $log).Count -ne 2) { throw "the task ran $(@(Get-Content $log).Count) time(s), expected 2" }
           Silent "$env:LOCALAPPDATA\Programs\BisonSwitcher\unins000.exe"
           Start-Sleep 3
