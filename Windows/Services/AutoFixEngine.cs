@@ -471,7 +471,9 @@ public sealed class AutoFixEngine : IDisposable
         // pressing it right after an auto-fix can undo that fix (TryUndoLast).
         // FixFocusedLayout resets the word buffer itself.
         if (IsHotkeyKey(vk)) return false;
-        Interlocked.Increment(ref _activity);
+        // Clean paste is a shortcut like any other, but pressed twice it goes on from its own
+        // last result, so it is not counted as the user doing something else.
+        if (!IsPasteHotkey(vk)) Interlocked.Increment(ref _activity);
         bool shortcut = msg == NativeMethods.WM_SYSKEYDOWN || ModifierHeld();
         _selection.Key(vk, _shift, shortcut);
 
@@ -598,13 +600,25 @@ public sealed class AutoFixEngine : IDisposable
         var s = AppSettings.Current;
         bool main = (uint)vk == s.HotkeyVk, letterCase = s.CaseEnabled && (uint)vk == s.CaseVk;
         if (!main && !letterCase) return false;
+        uint held = HeldModifiers();
+        return (main && held == (s.HotkeyModifiers & ~NativeMethods.MOD_NOREPEAT))
+            || (letterCase && held == (s.CaseModifiers & ~NativeMethods.MOD_NOREPEAT));
+    }
+
+    private static bool IsPasteHotkey(int vk)
+    {
+        var s = AppSettings.Current;
+        return s.CleanPasteEnabled && (uint)vk == s.CleanPasteVk
+            && HeldModifiers() == (s.CleanPasteModifiers & ~NativeMethods.MOD_NOREPEAT);
+    }
+
+    private static uint HeldModifiers()
+    {
         static bool D(int k) => (NativeMethods.GetAsyncKeyState(k) & 0x8000) != 0;
-        uint held = (D(NativeMethods.VK_CONTROL) ? NativeMethods.MOD_CONTROL : 0)
+        return (D(NativeMethods.VK_CONTROL) ? NativeMethods.MOD_CONTROL : 0)
                   | (D(NativeMethods.VK_MENU) ? NativeMethods.MOD_ALT : 0)
                   | (D(NativeMethods.VK_SHIFT) ? NativeMethods.MOD_SHIFT : 0)
                   | (D(NativeMethods.VK_LWIN) || D(NativeMethods.VK_RWIN) ? NativeMethods.MOD_WIN : 0);
-        return (main && held == (s.HotkeyModifiers & ~NativeMethods.MOD_NOREPEAT))
-            || (letterCase && held == (s.CaseModifiers & ~NativeMethods.MOD_NOREPEAT));
     }
 
     /// <summary>A Ctrl/Alt/Win shortcut. Win+Space only switches the layout. Most

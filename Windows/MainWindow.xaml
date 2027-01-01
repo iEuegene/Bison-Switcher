@@ -958,7 +958,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource H2}" Text="Чиста вставка"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Вставляє текст без форматування, подвійних і нерозривних пробілів. Буфер обміну не змінюється."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Вставляє текст без форматування, подвійних і нерозривних пробілів. Натисніть двічі, щоб склеїти обірвані рядки з PDF в абзаци."/>
                                 </StackPanel>
                                 <CheckBox x:Name="CleanPasteCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Чиста вставка" Click="CleanPasteCheck_Click"/>
                             </Grid>
