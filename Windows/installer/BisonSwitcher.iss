@@ -4,7 +4,7 @@
 ; Per-user install: no admin rights, no UAC prompt.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.13.2"
+  #define MyAppVersion "1.13.3"
 #endif
 #define MyAppName "Bison Switcher"
 #define MyAppExeName "BisonSwitcher.exe"
@@ -87,18 +87,17 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BisonSwitcher"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: startup; Check: MaySetAutostart
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent; Check: not AdminTaskExists
+; --after-install: in admin mode BS hands over to its own task.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--after-install"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 ; Silent update started from the app: bring the app back afterwards.
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent and not AdminTaskExists
-; Admin mode: only the task starts BS with the rights the user gave it.
-Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Bison Switcher (admin)"""; Flags: runhidden nowait; Check: AdminTaskExists
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--after-install"; Flags: nowait; Check: WizardSilent
 
 [Code]
 const
   BrandInk    = $0032201B;  { #1B2032 as BGR }
   BrandOrange = $001F9AFF;  { #FF9A1F }
   BrandMuted = $00606060;
-  AdminTask = 'Bison Switcher (admin)';  { the same name as in StartupManager.cs }
+  QuitEvent = 'Local\BisonSwitcher.Quit';  { the same name as in SetupSupport.cs }
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B1505A17-C4E2-4F7B-9A3D-2E8F6C1B5A90}_is1';
 
 var
@@ -110,24 +109,19 @@ begin
   Result := True;
 end;
 
-function AdminTaskExists(): Boolean;
-var
-  Code: Integer;
-begin
-  Result := Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN "' + AdminTask + '"', '', SW_HIDE,
-                 ewWaitUntilTerminated, Code) and (Code = 0);
-end;
-
-{ Not on a silent update (the user may have switched it off in the app), and not in admin mode:
-  there the task starts BS, and a second, normal copy would get in its way. }
+{ Not on a silent update: the user may have switched it off in the app. }
 function MaySetAutostart(): Boolean;
 begin
-  Result := (FirstInstall or not WizardSilent()) and not AdminTaskExists();
+  Result := FirstInstall or not WizardSilent();
 end;
 
 function GetCurrentProcessId(): LongWord; external 'GetCurrentProcessId@kernel32.dll stdcall';
 function ProcessIdToSessionId(Pid: LongWord; var Session: LongWord): Boolean;
   external 'ProcessIdToSessionId@kernel32.dll stdcall';
+function OpenEvent(Access: LongWord; Inherit: Boolean; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Event: THandle): Boolean; external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean; external 'CloseHandle@kernel32.dll stdcall';
 
 { Only copies in this session: another Windows account runs its own BS from its own folder. }
 function KillArgs(const Exe: String): String;
@@ -158,47 +152,40 @@ begin
   Result := App and Portable;
 end;
 
-{ One UAC prompt for the whole command line. }
-procedure RunAsAdmin(const Command: String);
-var
-  Code: Integer;
-begin
-  ShellExec('runas', ExpandConstant('{cmd}'), '/C ' + Command, ExpandConstant('{sys}'), SW_HIDE,
-            ewWaitUntilTerminated, Code);
-end;
-
-function KillCommand(): String;
-begin
-  Result := 'taskkill ' + KillArgs('{#MyAppExeName}') + ' & taskkill ' + KillArgs('BisonSwitcherPortable.exe');
-end;
-
-{ The exe is locked while it runs. In admin mode a normal installer may not close it. }
+{ Asks BS to close: it may have admin rights, and then only it can. Versions before 1.13.3 don't
+  listen and are closed by name, which is enough unless they run in admin mode. }
 function StopRunningApp(): Boolean;
+var
+  Event: THandle;
+  I: Integer;
 begin
-  Result := KillAll();
-  if not Result then
+  Event := OpenEvent(2, False, QuitEvent);  { 2 = EVENT_MODIFY_STATE }
+  if Event <> 0 then
   begin
-    RunAsAdmin(KillCommand);
-    Result := KillAll();
+    SetEvent(Event);
+    CloseHandle(Event);
+    Sleep(700);
   end;
+  Result := KillAll();
+  if Event <> 0 then
+    for I := 1 to 10 do
+      if not Result then
+      begin
+        Sleep(500);
+        Result := KillAll();
+      end;
 end;
 
-{ Closes the app and removes the admin-mode task. Without the exe the task would start, with the
-  highest rights, anything put in its place. }
+{ The app removes its admin-mode task itself. }
 function ClearAdminMode(): Boolean;
 var
   Code: Integer;
-  Closed: Boolean;
 begin
-  Closed := KillAll();
-  if AdminTaskExists() then
-    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /F /TN "' + AdminTask + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  if not Closed or AdminTaskExists() then
-  begin
-    RunAsAdmin(KillCommand + ' & schtasks /Delete /F /TN "' + AdminTask + '"');
-    Closed := KillAll();
-  end;
-  Result := Closed and not AdminTaskExists();
+  Result := not FileExists(ExpandConstant('{app}\{#MyAppExeName}'))
+            or (Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--before-uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code)
+                and (Code = 0));
+  if Result then
+    Result := StopRunningApp();
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
