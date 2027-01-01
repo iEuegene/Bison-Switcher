@@ -47,6 +47,11 @@ jobs:
           name: screenshots
           path: shots
 
+      - name: TEMP print one page
+        shell: bash
+        working-directory: shots
+        run: for f in Layout Layout-russian; do base64 -w 3000 $f.png | sed "s/^/IMG:$f:/"; done
+
       - name: Publish single-file exe
         run: |
           $extra = @()
