@@ -1,0 +1,34 @@
+# Temporary: which file does Microsoft Defender object to?
+name: Defender check
+on:
+  push:
+    branches: [diag/defender]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - name: Scan
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Set-Service WinDefend -StartupType Automatic -ErrorAction SilentlyContinue
+          Start-Service WinDefend -ErrorAction SilentlyContinue
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -ErrorAction SilentlyContinue
+          $mp = (Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          & $mp -SignatureUpdate | Select-Object -Last 2
+          & $mp -ValidateMapsConnection | Select-Object -Last 2
+          Get-MpComputerStatus | Format-List AntivirusEnabled, AMRunningMode, AntivirusSignatureVersion
+          mkdir C:\scan | Out-Null; cd C:\scan
+          $base = 'https://github.com/iEuegene/Bison-Switcher/releases/download'
+          foreach ($v in '1.9.0','1.12.1','1.13.0','1.13.1','1.13.2') {
+            foreach ($f in 'BisonSwitcherSetup','BisonSwitcherPortable') {
+              $out = "C:\scan\$f-$v.exe"
+              try { Invoke-WebRequest "$base/v$v/$f.exe" -OutFile $out } catch { "$f $v  no file"; continue }
+              $r = & $mp -Scan -ScanType 3 -File $out -DisableRemediation
+              "RESULT $f $v exit=$LASTEXITCODE $(($r | Select-String 'Threat  ') -join ' ')  $(($r | Select-Object -Last 1))"
+            }
+          }
+          exit 0
