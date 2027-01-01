@@ -79,7 +79,7 @@ public partial class App : Application
         AutoFix = new AutoFixEngine();
         AutoFix.Start();
         AutoFix.Undone += word => ShowInfoBalloon("Більше не виправлятиму",
-            $"«{word}» додано в «Не виправляти». Прибрати — у розділі «Словник».");
+            $"\"{word}\" додано в \"Не виправляти\". Прибрати можна на сторінці \"Словник\".");
         AppEnforcer.ForegroundChanged += AutoFix.FocusMoved;
         AutoFix.StateChanged += () => { if (_autoFixItem != null) _autoFixItem.Checked = AutoFix.Enabled; };
 
@@ -201,7 +201,7 @@ public partial class App : Application
     private void OnSensitiveChanged(bool sensitive)
     {
         _tray.Icon = sensitive ? TrayIcons.Blind : TrayIcons.Normal;
-        _tray.Text = sensitive ? "Bison Switcher — поле пароля, не читаю" : "Bison Switcher";
+        _tray.Text = sensitive ? "Bison Switcher: поле пароля, не читаю" : "Bison Switcher";
     }
 
     // ---- Tray ----

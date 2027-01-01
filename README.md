@@ -62,7 +62,7 @@
 
 ---
 
-Створено для співробітників агенції performance-маркетингу [inweb](https://inweb.ua/ua/). Пропозиції та побажання: [y.buivol@inweb.ua](mailto:y.buivol@inweb.ua)
+Пропозиції та побажання: [GitHub Issues](https://github.com/iEuegene/Bison-Switcher/issues)
 
 <details>
 <summary>Для розробників</summary>

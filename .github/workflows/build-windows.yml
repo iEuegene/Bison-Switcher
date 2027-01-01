@@ -36,7 +36,16 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Test
+        env:
+          BS_SHOTS: ${{ github.workspace }}/shots
         run: dotnet test Tests/Kright.Tests.csproj -c Release --nologo
+
+      - name: Screenshots of every page
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
 
       - name: Publish single-file exe
         run: |

@@ -47,29 +47,30 @@ public static class TrayIcons
         return ToIcon(bmp);
     }
 
-    /// <summary>Brand mark: the Inweb parallelogram stroke with "BS". Lime normally,
-    /// orange with a slash while a password field has focus (blind mode). Both
+    /// <summary>App mark: a raised slate tile with an orange "BS"; grey with a slash
+    /// while a password field has focus (blind mode). The tile and its light edge
     /// read on light and dark taskbars, so no theme switch is needed.</summary>
     private static void DrawBrandMark(Graphics g, int S, bool blind)
     {
-        var fill = blind ? Color.FromArgb(0xEF, 0x58, 0x3D) : Color.FromArgb(0xF0, 0xFC, 0x7E);
-        var ink = Color.FromArgb(0x00, 0x3B, 0x29);
-        var shape = new[]
+        var ink = blind ? Color.FromArgb(0xB9, 0xBB, 0xD1) : Color.FromArgb(0xFF, 0xAB, 0x45);
+        using (var tile = RoundedRect(1f, 1f, S - 2f, S - 2f, 8f))
+        using (var b = new LinearGradientBrush(new RectangleF(0, 0, S, S),
+                   Color.FromArgb(0x55, 0x57, 0x72), Color.FromArgb(0x2B, 0x2D, 0x43), 70f))
+        using (var edge = new Pen(Color.FromArgb(0x8A, 0x8C, 0xA8), 1.2f))
         {
-            new PointF(8f, 3f), new PointF(S - 0.5f, 3f),
-            new PointF(S - 8f, S - 3f), new PointF(0.5f, S - 3f),
-        };
-        using (var b = new SolidBrush(fill)) g.FillPolygon(b, shape);
+            g.FillPath(b, tile);
+            g.DrawPath(edge, tile);
+        }
 
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        using var font = new Font("Segoe UI", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var font = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Pixel);
         using var brush = new SolidBrush(ink);
         using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         g.DrawString("BS", font, brush, new RectangleF(0, 0, S, S + 1), fmt);
 
         if (blind)
         {
-            using var slash = new Pen(ink, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            using var slash = new Pen(Color.FromArgb(0xFF, 0x8A, 0x7A), 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             g.DrawLine(slash, 6f, S - 6f, S - 6f, 6f);
         }
     }
