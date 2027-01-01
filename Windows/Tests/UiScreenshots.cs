@@ -25,7 +25,7 @@ public class UiScreenshots
         {
             try
             {
-                Application.ResourceAssembly = typeof(App).Assembly;
+                System.Windows.Application.ResourceAssembly = typeof(App).Assembly;
                 var app = new App();
                 app.InitializeComponent();
                 app.DispatcherUnhandledException += (_, e) => { error = e.Exception; e.Handled = true; app.Shutdown(); };
