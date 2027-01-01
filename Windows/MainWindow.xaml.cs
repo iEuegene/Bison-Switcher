@@ -63,6 +63,8 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => { if (IsVisible && !_recording) RefreshHotkeyStatus(); };
         AutoLangCheck.IsChecked = App.Enforcer.Enabled;
         AddressBarCheck.IsChecked = App.Enforcer.AddressBarEnabled;
+        RefreshRussian();
+        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshRussian(); };
 
         RefreshUndoHint();
         SyncOptionToggles();
@@ -145,6 +147,7 @@ public partial class MainWindow : Window
         UpdateExcludeButtonLabel();
         UpdateScrollExcludeButtonLabel();
         SyncAutoFixToggles();
+        RefreshRussian(); // the layout may have just been added in Windows
         RefreshWordLists();
         RefreshLive();
     }
@@ -334,7 +337,7 @@ public partial class MainWindow : Window
 
     private void RefreshLayoutMap()
     {
-        var langs = LanguageManager.Enabled();
+        var langs = LanguageManager.Active();
         var latin = langs.FirstOrDefault(l => LanguageManager.IsLatin(l.Hkl));
         var other = langs.FirstOrDefault(l => !LanguageManager.IsLatin(l.Hkl));
         if (latin == null || other == null)
@@ -638,6 +641,43 @@ public partial class MainWindow : Window
     private void AddressBarCheck_Click(object sender, RoutedEventArgs e)
         => App.Enforcer.AddressBarEnabled = AddressBarCheck.IsChecked == true;
 
+    // ---- Russian as a third layout (off by default) ----
+
+    private async void RussianCheck_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = RussianCheck.IsChecked == true;
+        // The dictionary first, so the keyboard hook never waits for it.
+        if (on)
+        {
+            RussianCheck.IsEnabled = false;
+            await System.Threading.Tasks.Task.Run(() => WordRanks.Embedded.Warm("ru"));
+            RussianCheck.IsEnabled = true;
+        }
+        AppSettings.Current.RussianEnabled = on;
+        AppSettings.Save();
+        RefreshRussian();
+        RefreshLayoutMap();
+        FillLayoutChips(AddLayoutChips, "addApp");
+        FillLayoutChips(ContactLayoutChips, "addContact");
+        RefreshRulesList();
+        RefreshContactRulesList();
+    }
+
+    private void RefreshRussian()
+    {
+        bool on = AppSettings.Current.RussianEnabled;
+        bool installed = LanguageManager.Enabled().Any(l => l.IsRussian);
+        RussianCheck.IsChecked = on;
+        RussianStatus.Text = on
+            ? installed
+                ? "Працює. Хоткей тепер іде по колу: англійська, українська, російська."
+                : "У Windows немає російської розкладки. Додайте її, і BS підхопить сам."
+            : "У Windows російська є, але BS її не чіпає.";
+        RussianStatus.Foreground = !on ? Muted : installed ? Good : Warn;
+        RussianStatus.Visibility = on || installed ? Visibility.Visible : Visibility.Collapsed;
+        RussianAdd.Visibility = on && !installed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // ---- System ----
 
     private void StartupCheck_Click(object sender, RoutedEventArgs e)
@@ -684,7 +724,7 @@ public partial class MainWindow : Window
     {
         panel.Children.Clear();
         bool first = true;
-        foreach (var lang in LanguageManager.Enabled())
+        foreach (var lang in LanguageManager.Active())
         {
             var c = Chip(Display(lang), lang, group);
             c.IsChecked = first;
@@ -701,7 +741,7 @@ public partial class MainWindow : Window
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         string group = "row" + Guid.NewGuid().ToString("N");
-        foreach (var lang in LanguageManager.Enabled())
+        foreach (var lang in LanguageManager.Active())
         {
             var c = Chip(Display(lang), lang, group);
             c.IsChecked = (long)lang.Hkl == hkl;

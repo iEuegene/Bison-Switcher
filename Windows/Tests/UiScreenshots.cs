@@ -12,6 +12,7 @@ namespace Kright.Tests;
 /// <summary>Starts the real app and saves every page as a PNG, so a broken XAML
 /// resource or a cut-off text is seen before the release. CI only: it installs
 /// keyboard hooks and a tray icon. Set BS_SHOTS to the output folder to run it.</summary>
+[Collection("layouts")]
 public class UiScreenshots
 {
     [Fact]
@@ -51,6 +52,12 @@ public class UiScreenshots
                         }
                         saved++;
                     }
+                    AppSettings.Current.RussianEnabled = true;
+                    ((System.Windows.Controls.RadioButton)w.FindName("NavLayout")).IsChecked = true;
+                    typeof(MainWindow).GetMethod("RefreshRussian", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(w, null);
+                    await Task.Delay(400);
+                    Save(w, Path.Combine(dir, "Layout-russian.png"));
+                    AppSettings.Current.RussianEnabled = false;
                     using (var tray = TrayIcons.Normal.ToBitmap()) tray.Save(Path.Combine(dir, "tray.png"));
                     using (var tray = TrayIcons.Blind.ToBitmap()) tray.Save(Path.Combine(dir, "tray-password.png"));
                     app.Shutdown();
