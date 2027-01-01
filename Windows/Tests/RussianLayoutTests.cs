@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Kright.Services;
 using Xunit;
+using InputLanguage = Kright.Services.InputLanguage;
 
 namespace Kright.Tests;
 
