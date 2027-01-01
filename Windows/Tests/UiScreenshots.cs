@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using Kright.Services;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -31,11 +32,10 @@ public class UiScreenshots
                 app.DispatcherUnhandledException += (_, e) => { error = e.Exception; e.Handled = true; app.Shutdown(); };
                 app.Startup += (_, _) => app.Dispatcher.InvokeAsync(async () =>
                 {
+                    SampleData();
                     typeof(App).GetMethod("ShowWindow", BindingFlags.NonPublic | BindingFlags.Instance)!
                         .Invoke(app, new object[] { 0 });
                     var w = app.Windows.OfType<MainWindow>().Single();
-                    Services.AppSettings.Current.AlwaysConvert.AddRange(new[] { "сніппет", "беклінк" });
-                    Services.AppSettings.Current.NeverConvert.AddRange(new[] { "vfrcbv", "ntcn" });
                     w.Activate();
                     foreach (var page in new[] { "Overview", "AutoFix", "Dict", "Apps", "Layout", "Scroll", "System", "Detect" })
                     {
@@ -51,6 +51,8 @@ public class UiScreenshots
                         }
                         saved++;
                     }
+                    using (var tray = TrayIcons.Normal.ToBitmap()) tray.Save(Path.Combine(dir, "tray.png"));
+                    using (var tray = TrayIcons.Blind.ToBitmap()) tray.Save(Path.Combine(dir, "tray-password.png"));
                     app.Shutdown();
                 }, DispatcherPriority.Background).Task.Unwrap().ContinueWith(t =>
                 {
@@ -67,6 +69,19 @@ public class UiScreenshots
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "the app did not finish");
         Assert.True(error is null, error?.ToString());
         Assert.Equal(8, saved);
+    }
+
+    /// <summary>In memory only, nothing is saved to the settings file.</summary>
+    private static void SampleData()
+    {
+        var s = AppSettings.Current;
+        s.AlwaysConvert.AddRange(new[] { "сніппет", "беклінк", "тайтл", "лонгрід" });
+        s.NeverConvert.AddRange(new[] { "vfrcbv", "ntcn", "cmd", "kpi" });
+        var layout = LanguageManager.Enabled()[0];
+        s.AppLanguageRules.Add(new AppLanguageRule
+            { AppName = "Telegram", ExePath = "", HklValue = (long)layout.Hkl, LayoutName = layout.Name });
+        typeof(AutoFixEngine).GetProperty(nameof(AutoFixEngine.LastChange))!
+            .SetValue(App.AutoFix, new AutoFixEngine.Change("ghbdsn", "привіт", "ghbdsn"));
     }
 
     /// <summary>pack://application URIs (the fonts) look in the entry assembly, which

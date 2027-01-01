@@ -27,15 +27,15 @@
             <GradientStop Color="#1F2338" Offset="0"/>
             <GradientStop Color="#191C2E" Offset="1"/>
         </LinearGradientBrush>
-        <LinearGradientBrush x:Key="RaisedBrush" StartPoint="0,0" EndPoint="0.35,1">
+        <LinearGradientBrush x:Key="RaisedBrush" StartPoint="0,0" EndPoint="0.05,1">
             <GradientStop Color="#63647F" Offset="0"/>
             <GradientStop Color="#484963" Offset="1"/>
         </LinearGradientBrush>
-        <LinearGradientBrush x:Key="RaisedHoverBrush" StartPoint="0,0" EndPoint="0.35,1">
+        <LinearGradientBrush x:Key="RaisedHoverBrush" StartPoint="0,0" EndPoint="0.05,1">
             <GradientStop Color="#70718E" Offset="0"/>
             <GradientStop Color="#535571" Offset="1"/>
         </LinearGradientBrush>
-        <LinearGradientBrush x:Key="RaisedDarkBrush" StartPoint="0,0" EndPoint="0.35,1">
+        <LinearGradientBrush x:Key="RaisedDarkBrush" StartPoint="0,0" EndPoint="0.05,1">
             <GradientStop Color="#4A4C67" Offset="0"/>
             <GradientStop Color="#373952" Offset="1"/>
         </LinearGradientBrush>
@@ -454,8 +454,10 @@
             <Setter Property="TextDecorations" Value="{x:Null}"/>
         </Style>
 
+        <!-- Always reserves its 10 px, so pages don't shift; the thumb shows only when there is something to scroll. -->
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="10"/>
+            <Setter Property="MinWidth" Value="10"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -551,8 +553,8 @@
         <!-- Starts below the caption strip: inside it Windows drags the window instead of clicking. -->
         <Grid Grid.Column="1" Margin="0,40,0,0">
             <!-- ===== OVERVIEW ===== -->
-            <ScrollViewer x:Name="PageOverview" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageOverview" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock x:Name="OvHeadline" Style="{StaticResource H1}" Text="Розкладка під контролем"/>
                     <TextBlock x:Name="OvSub" Style="{StaticResource Lead}" Text="Пишіть як звикли, промахи виправляються на пробілі."/>
                     <Border Style="{StaticResource Well}" CornerRadius="20" Padding="28,20" Margin="0,0,0,16">
@@ -661,8 +663,8 @@
             </ScrollViewer>
 
             <!-- ===== AUTO-FIX ===== -->
-            <ScrollViewer x:Name="PageAutoFix" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageAutoFix" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Автовиправлення"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Слово не в тій розкладці замінюється на пробілі, Tab або Enter."/>
                     <ContentControl Style="{StaticResource Card}" Padding="24,12">
@@ -766,8 +768,8 @@
             </ScrollViewer>
 
             <!-- ===== DICTIONARY ===== -->
-            <ScrollViewer x:Name="PageDict" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageDict" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Мій словник"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Ваші правила важливіші за вбудовані словники."/>
                     <Grid>
@@ -819,8 +821,8 @@
             </ScrollViewer>
 
             <!-- ===== APPS ===== -->
-            <ScrollViewer x:Name="PageApps" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageApps" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Програми"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Де не виправляти і яку розкладку вмикати."/>
                     <Border Style="{StaticResource Well}" CornerRadius="16" Padding="20,13" Margin="0,0,0,16">
@@ -885,8 +887,8 @@
             </ScrollViewer>
 
             <!-- ===== LAYOUT ===== -->
-            <ScrollViewer x:Name="PageLayout" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageLayout" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Розкладка"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Ручне виправлення і поля, де завжди потрібна англійська."/>
                     <ContentControl Style="{StaticResource Card}">
@@ -944,8 +946,8 @@
             </ScrollViewer>
 
             <!-- ===== SMOOTH SCROLL ===== -->
-            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Плавна прокрутка"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Сторінка їде плавно, а не стрибає по три рядки."/>
                     <ContentControl Style="{StaticResource Card}">
@@ -1043,7 +1045,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Вимикати в іграх"/>
-                                    <TextBlock x:Name="GameScrollDesc" Style="{StaticResource RowDesc}" Text="Steam, Epic, GOG, Riot, Ubisoft, EA, Xbox. Може збивати зброю і не сподобатися античиту."/>
+                                    <TextBlock x:Name="GameScrollDesc" Style="{StaticResource RowDesc}" Text="Steam, Epic, GOG, Riot, Ubisoft, EA, Xbox. Інакше коліщатко може збивати вибір зброї, та й античит таке не любить."/>
                                 </StackPanel>
                                 <CheckBox x:Name="GameScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Вимикати в іграх" Click="GameScrollCheck_Click"/>
                             </Grid>
@@ -1084,8 +1086,8 @@
             </ScrollViewer>
 
             <!-- ===== SYSTEM ===== -->
-            <ScrollViewer x:Name="PageSystem" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageSystem" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Система"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Запуск, оновлення і приватність."/>
                     <ContentControl Style="{StaticResource Card}" Padding="24,12">
@@ -1204,8 +1206,8 @@
             </ScrollViewer>
 
             <!-- ===== DIAGNOSTICS (Debug) ===== -->
-            <ScrollViewer x:Name="PageDetect" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
-                <StackPanel Margin="32,0,32,12" MaxWidth="860">
+            <ScrollViewer x:Name="PageDetect" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Діагностика"/>
                     <TextBlock Style="{StaticResource Lead}" Text="Чому програма виправила слово або лишила як є."/>
                     <ContentControl Style="{StaticResource Card}">
