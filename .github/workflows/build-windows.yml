@@ -47,6 +47,16 @@ jobs:
           name: screenshots
           path: shots
 
+      - name: TEMP push screenshots
+        if: always()
+        shell: bash
+        working-directory: shots
+        run: |
+          git init -q -b tmp-screenshots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tmp-screenshots
+
       - name: Publish single-file exe
         run: |
           $extra = @()
