@@ -85,9 +85,8 @@ public static class CaseCycle
     {
         string sentence = Sentence(original), lower = original.ToLowerInvariant(), upper = original.ToUpperInvariant();
         var all = new[] { sentence, lower, upper }.Distinct().ToList();
-        int at = all.IndexOf(original);
-        // Already one of the forms: continue from it and come back to it at the end.
-        if (at >= 0) return all.Skip(at + 1).Concat(all.Take(at + 1)).ToList();
+        // Already one of the forms: it would change nothing now, so it comes last.
+        if (all.Remove(original)) all.Add(original);
         return all;
     }
 

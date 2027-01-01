@@ -22,6 +22,7 @@ public class UiScreenshots
         Directory.CreateDirectory(dir);
         Exception? error = null;
         int saved = 0;
+        string live = "";
 
         var thread = new Thread(() =>
         {
@@ -60,6 +61,8 @@ public class UiScreenshots
                     AppSettings.Current.RussianEnabled = false;
                     using (var tray = TrayIcons.Normal.ToBitmap()) tray.Save(Path.Combine(dir, "tray.png"));
                     using (var tray = TrayIcons.Blind.ToBitmap()) tray.Save(Path.Combine(dir, "tray-password.png"));
+                    live = await LiveTextCheck.RunAsync();
+                    File.WriteAllText(Path.Combine(dir, "hotkeys.txt"), live);
                     app.Shutdown();
                 }, DispatcherPriority.Background).Task.Unwrap().ContinueWith(t =>
                 {
@@ -75,7 +78,8 @@ public class UiScreenshots
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "the app did not finish");
         Assert.True(error is null, error?.ToString());
-        Assert.Equal(8, saved);
+        Assert.Equal(9, saved);
+        Assert.DoesNotContain("FAIL", live);
     }
 
     /// <summary>In memory only, nothing is saved to the settings file.</summary>

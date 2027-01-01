@@ -40,6 +40,7 @@ public class TextToolsTests
         Assert.Equal(new[] { "привіт", "ПРИВІТ", "Привіт" }, CaseCycle.Forms("Привіт"));
         Assert.Equal(new[] { "Великі літери. Далі", "великі літери. далі", "ВЕЛИКІ ЛІТЕРИ. ДАЛІ" },
             CaseCycle.Forms("ВЕЛИКІ ЛІТЕРИ. ДАЛІ"));
+        Assert.Equal(new[] { "Привіт", "ПРИВІТ", "привіт" }, CaseCycle.Forms("привіт"));
         Assert.Equal("Один\nДва 2.0 тест", CaseCycle.Forms("один\nдва 2.0 Тест")[0]);
         Assert.Single(CaseCycle.Forms("123"));
     }
