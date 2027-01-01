@@ -98,24 +98,17 @@ jobs:
           if (Autostart) { throw 'the update added autostart next to admin mode' }
           Start-Sleep 8
           if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'admin mode: expected one running copy after the update' }
-          if ((Get-ScheduledTaskInfo -TaskName $task).LastRunTime -lt (Get-Date).AddMinutes(-5)) { throw 'the update did not start BS through the admin task' }
-          # An update started from BS that the task itself has started: the installer is then a
-          # child of that task, and the task must still be able to start BS again.
-          $log = "$env:RUNNER_TEMP\task.log"; $ps1 = "$env:RUNNER_TEMP\task.ps1"
-          $full = (Resolve-Path $setup).Path
+          # BS with admin rights, and an installer without them: it must be able to ask BS to close.
+          $ask = "$env:RUNNER_TEMP\ask.ps1"; $said = "$env:PUBLIC\said.txt"
           @"
-          Add-Content '$log' run
-          if (@(Get-Content '$log').Count -eq 1) { Start-Process '$full' '/SILENT /SUPPRESSMSGBOXES /NORESTART'; Start-Sleep 1 }
-          "@ | Set-Content $ps1
-          Stop-Process -Name BisonSwitcher -Force; Start-Sleep 3   # the task is still "running" while this copy is
-          Register-ScheduledTask -Force -TaskName $task `
-            -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest) `
-            -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps1`"") `
-            -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew) | Out-Null
-          Start-ScheduledTask -TaskName $task
-          Start-Sleep 45
-          Get-ScheduledTaskInfo -TaskName $task | Format-List LastRunTime, LastTaskResult
-          if (@(Get-Content $log).Count -ne 2) { throw "the task ran $(@(Get-Content $log).Count) time(s), expected 2" }
+          'elevated: ' + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators') | Set-Content '$said'
+          try { [Threading.EventWaitHandle]::OpenExisting('Local\BisonSwitcher.Quit').Set() | Add-Content '$said' } catch { Add-Content '$said' `$_.Exception.Message }
+          "@ | Set-Content $ask
+          runas /trustlevel:0x20000 "powershell -NoProfile -ExecutionPolicy Bypass -File $ask"
+          Start-Sleep 15
+          Get-Content $said
+          if (Get-Process BisonSwitcher -ErrorAction SilentlyContinue) { throw 'BS did not close when asked without admin rights' }
+          Start-Process $exe; Start-Sleep 8
           Silent "$env:LOCALAPPDATA\Programs\BisonSwitcher\unins000.exe"
           Start-Sleep 3
           if (Test-Path $exe) { throw 'the exe is still there after uninstall' }

@@ -49,12 +49,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        if (e.Args.Contains(SetupSupport.BeforeUninstallArg)) { Shutdown(SetupSupport.BeforeUninstall() ? 0 : 1); return; }
+        if (e.Args.Contains(SetupSupport.AfterInstallArg) && SetupSupport.HandOverToAdminMode()) { Shutdown(); return; }
+
         // One copy only: autostart + installer shortcut + a manual launch would
         // otherwise stack keyboard hooks and fix every word twice.
         bool first;
         try { _singleInstance = new System.Threading.Mutex(true, MutexName, out first); }
         catch (UnauthorizedAccessException) { first = false; } // held by a copy with admin rights
         if (!first) { Shutdown(); return; }
+        SetupSupport.Listen(() => Dispatcher.InvokeAsync(Shutdown));
 
         StartupManager.MigrateLegacy();
 

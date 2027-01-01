@@ -83,11 +83,14 @@ public static class StartupManager
     /// <summary>Removes the task and brings back the normal autostart.</summary>
     public static bool DisableElevated()
     {
-        if (RunSchtasks($"/Delete /F /TN \"{TaskName}\"", elevate: !Environment.IsPrivilegedProcess) != 0)
-            return false;
+        if (!RemoveElevatedTask()) return false;
         Set(true);
         return true;
     }
+
+    /// <summary>The task alone, without bringing the normal autostart back.</summary>
+    public static bool RemoveElevatedTask() =>
+        RunSchtasks($"/Delete /F /TN \"{TaskName}\"", elevate: !Environment.IsPrivilegedProcess) == 0;
 
     /// <summary>Starts BS through the task: elevated, no UAC prompt.</summary>
     public static bool RunElevatedTask() => RunSchtasks($"/Run /TN \"{TaskName}\"", elevate: false) == 0;
