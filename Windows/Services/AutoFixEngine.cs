@@ -395,8 +395,10 @@ public sealed class AutoFixEngine : IDisposable
             {
                 var k = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
                 bool swallow;
+                long started = Environment.TickCount64;
                 lock (_gate)
                 {
+                    _keyAt = started;
                     // The Shift release can be lost in an admin window or a UAC prompt.
                     if ((int)k.vkCode is not (NativeMethods.VK_SHIFT or NativeMethods.VK_LSHIFT or NativeMethods.VK_RSHIFT))
                         _shift = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0;
@@ -412,6 +414,13 @@ public sealed class AutoFixEngine : IDisposable
         }
         return NativeMethods.CallNextHookEx(_kbHook, nCode, wParam, lParam);
     }
+
+    private long _keyAt; // when the key being handled reached the hook
+
+    /// <summary>Windows gives a hook about 300 ms and then passes the key on by itself. After
+    /// that the Space is already on screen, and Backspaces counted without it would leave a
+    /// broken word. Too late means the word stays as typed.</summary>
+    private bool TooLate() => Environment.TickCount64 - _keyAt > 200;
 
     /// <summary>Returns true to swallow the key. Called under <c>_gate</c>.</summary>
     private bool HandleKey(int msg, NativeMethods.KBDLLHOOKSTRUCT k)
@@ -447,6 +456,8 @@ public sealed class AutoFixEngine : IDisposable
         {
             if (down && !_capsDown) { _caps = !_caps; _capsAt = Environment.TickCount64; }
             _capsDown = down;
+            // Remapped by another tool, the key never changed the real state.
+            if (!down) _ = System.Threading.Tasks.Task.Delay(60).ContinueWith(_ => RequestCapsSync());
             return false;
         }
         if (!down) return false;
@@ -665,7 +676,7 @@ public sealed class AutoFixEngine : IDisposable
         if (!AppSettings.Current.AutoCapitalize) return false;
         if (!char.IsLetter(ch) || !char.IsLower(ch)) return false;
         if (BlockReason() != null) return false;
-        if (!KeystrokeReplacer.SendReplacement(0, char.ToUpperInvariant(ch).ToString())) return false;
+        if (TooLate() || !KeystrokeReplacer.SendReplacement(0, char.ToUpperInvariant(ch).ToString())) return false;
         _lastChar = char.ToUpperInvariant(ch);
         _word.Add(new Stroke(vk, Shift: true, Caps: false));
         return true;
@@ -863,7 +874,7 @@ public sealed class AutoFixEngine : IDisposable
         // selected after the caret, and the first Backspace would only delete it.
         bool addressBar = InAddressBar();
 
-        if (!KeystrokeReplacer.SendReplacement(removed.Length, inserted, boundaryVk, dropSuggestion: addressBar))
+        if (TooLate() || !KeystrokeReplacer.SendReplacement(removed.Length, inserted, boundaryVk, dropSuggestion: addressBar))
             return false;
 
         LanguageManager.Switch(other.Hkl);
@@ -907,7 +918,7 @@ public sealed class AutoFixEngine : IDisposable
 
         string inserted = fix + tail;
         bool addressBar = InAddressBar();
-        if (!KeystrokeReplacer.SendReplacement(shown.Length, inserted, boundaryVk, dropSuggestion: addressBar))
+        if (TooLate() || !KeystrokeReplacer.SendReplacement(shown.Length, inserted, boundaryVk, dropSuggestion: addressBar))
             return false;
 
         Interlocked.Increment(ref _fixCount);
@@ -1089,6 +1100,7 @@ public sealed class AutoFixEngine : IDisposable
     {
         lock (_gate)
         {
+            _keyAt = Environment.TickCount64;
             _shift = shift;
             HandleKey(NativeMethods.WM_KEYDOWN, new NativeMethods.KBDLLHOOKSTRUCT { vkCode = vk });
             _shift = false;

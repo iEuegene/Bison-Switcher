@@ -87,9 +87,11 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BisonSwitcher"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: startup; Check: MaySetAutostart
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent; Check: not AdminTaskExists
 ; Silent update started from the app: bring the app back afterwards.
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent and not AdminTaskExists
+; Admin mode: only the task starts BS with the rights the user gave it.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Bison Switcher (admin)"""; Flags: runhidden nowait; Check: AdminTaskExists
 
 [Code]
 const
@@ -108,24 +110,86 @@ begin
   Result := True;
 end;
 
-function MaySetAutostart(): Boolean;
-begin
-  Result := FirstInstall or not WizardSilent();
-end;
-
-procedure StopRunningApp();
+function AdminTaskExists(): Boolean;
 var
   Code: Integer;
 begin
-  { Single-file exe is locked while it runs; close it quietly before copying/removing. }
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM BisonSwitcherPortable.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN "' + AdminTask + '"', '', SW_HIDE,
+                 ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+{ Not on a silent update (the user may have switched it off in the app), and not in admin mode:
+  there the task starts BS, and a second, normal copy would get in its way. }
+function MaySetAutostart(): Boolean;
+begin
+  Result := (FirstInstall or not WizardSilent()) and not AdminTaskExists();
+end;
+
+{ Closes one exe by name. False if a copy is running and Windows did not let us close it. }
+function Kill(const Exe: String): Boolean;
+var
+  Code: Integer;
+begin
+  { 0 = closed, 128 = not running }
+  Result := Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ' + Exe, '', SW_HIDE, ewWaitUntilTerminated, Code)
+            and ((Code = 0) or (Code = 128));
+end;
+
+function KillAll(): Boolean;
+var
+  App, Portable: Boolean;
+begin
+  App := Kill('{#MyAppExeName}');
+  Portable := Kill('BisonSwitcherPortable.exe');
+  Result := App and Portable;
+end;
+
+{ One UAC prompt for the whole command line. }
+procedure RunAsAdmin(const Command: String);
+var
+  Code: Integer;
+begin
+  ShellExec('runas', ExpandConstant('{cmd}'), '/C ' + Command, ExpandConstant('{sys}'), SW_HIDE,
+            ewWaitUntilTerminated, Code);
+end;
+
+const
+  KillCommand = 'taskkill /F /IM {#MyAppExeName} & taskkill /F /IM BisonSwitcherPortable.exe';
+
+{ The exe is locked while it runs. In admin mode a normal installer may not close it. }
+function StopRunningApp(): Boolean;
+begin
+  Result := KillAll();
+  if not Result then
+  begin
+    RunAsAdmin(KillCommand);
+    Result := KillAll();
+  end;
+end;
+
+{ Closes the app and removes the admin-mode task. Without the exe the task would start, with the
+  highest rights, anything put in its place. }
+function ClearAdminMode(): Boolean;
+var
+  Code: Integer;
+  Closed: Boolean;
+begin
+  Closed := KillAll();
+  if AdminTaskExists() then
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /F /TN "' + AdminTask + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not Closed or AdminTaskExists() then
+  begin
+    RunAsAdmin(KillCommand + ' & schtasks /Delete /F /TN "' + AdminTask + '"');
+    Closed := KillAll();
+  end;
+  Result := Closed and not AdminTaskExists();
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopRunningApp();
   Result := '';
+  if not StopRunningApp() then
+    Result := 'Bison Switcher працює з правами адміністратора, і закрити його не вдалося. Вийдіть з програми через значок у треї і запустіть інсталятор ще раз.';
 end;
 
 procedure AddFeature(Page: TWizardPage; var Top: Integer; const Title, Text: String);
@@ -184,21 +248,11 @@ begin
     'Нічого не надсилає в інтернет і не записує набраний текст. У полях паролів вимикається повністю.');
 end;
 
-{ Admin mode leaves a task that starts the exe with the highest rights. Once the exe is gone,
-  anything put in its place would get those rights, so the task has to go too. }
-procedure RemoveAdminTask();
-var
-  Code: Integer;
-  Tool, Args: String;
+{ WinGet removes silently, and then nobody is asked: if Windows refuses the rights that admin
+  mode needs, nothing is removed at all. Otherwise the question comes first, see below. }
+function InitializeUninstall(): Boolean;
 begin
-  Tool := ExpandConstant('{sys}\schtasks.exe');
-  if not Exec(Tool, '/Query /TN "' + AdminTask + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    Exit;
-  Args := '/Delete /F /TN "' + AdminTask + '"';
-  if Exec(Tool, Args, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
-    Exit;
-  if not UninstallSilent() then
-    ShellExec('runas', Tool, Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := not UninstallSilent() or ClearAdminMode();
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -208,8 +262,8 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     { Here and not earlier: until now the user could still say no. }
-    StopRunningApp();
-    RemoveAdminTask();
+    if not UninstallSilent() then
+      ClearAdminMode();
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'BisonSwitcher');
   end;
 

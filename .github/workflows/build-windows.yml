@@ -92,7 +92,13 @@ jobs:
           if (Autostart) { throw 'the update switched autostart back on' }
           Start-Sleep 8
           if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'expected one running copy after the update' }
-          schtasks /Create /F /TN $task /TR "$exe" /SC ONCE /ST 00:00 | Out-Null
+          # Admin mode: the update must start BS through its task and leave autostart alone.
+          schtasks /Create /F /TN $task /TR "$exe" /SC ONCE /ST 00:00 /RL HIGHEST /IT | Out-Null
+          Silent $setup
+          if (Autostart) { throw 'the update added autostart next to admin mode' }
+          Start-Sleep 8
+          if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'admin mode: expected one running copy after the update' }
+          if ((Get-ScheduledTaskInfo -TaskName $task).LastRunTime -lt (Get-Date).AddMinutes(-5)) { throw 'the update did not start BS through the admin task' }
           Silent "$env:LOCALAPPDATA\Programs\BisonSwitcher\unins000.exe"
           Start-Sleep 3
           if (Test-Path $exe) { throw 'the exe is still there after uninstall' }

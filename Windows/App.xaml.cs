@@ -51,7 +51,9 @@ public partial class App : Application
 
         // One copy only: autostart + installer shortcut + a manual launch would
         // otherwise stack keyboard hooks and fix every word twice.
-        _singleInstance = new System.Threading.Mutex(true, MutexName, out bool first);
+        bool first;
+        try { _singleInstance = new System.Threading.Mutex(true, MutexName, out first); }
+        catch (UnauthorizedAccessException) { first = false; } // held by a copy with admin rights
         if (!first) { Shutdown(); return; }
 
         StartupManager.MigrateLegacy();
@@ -363,7 +365,10 @@ public partial class App : Application
         UserWords.LearnFromHotkey(s.Original, s.Converted);
 
         System.Threading.Tasks.Task.Run(() =>
-            KeystrokeReplacer.ReplaceLastWord(s.Original.Length, s.Converted));
+        {
+            // With Ctrl still down a Backspace deletes a whole word.
+            if (CaretWordFixer.KeysReleased()) KeystrokeReplacer.ReplaceLastWord(s.Original.Length, s.Converted);
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)
