@@ -37,6 +37,9 @@ public sealed class FocusLanguageEnforcer
     /// <summary>Kind of the focused field as of the last tick (see FocusedField.Guess).</summary>
     public string? LastGuess { get; private set; }
 
+    /// <summary>When the field that <see cref="LastGuess"/> describes was looked at.</summary>
+    public long GuessedAt { get; private set; }
+
     public FocusLanguageEnforcer()
     {
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -54,6 +57,7 @@ public sealed class FocusLanguageEnforcer
         if (_polling) return; // the focused app is still answering the previous poll
         _polling = true;
         FocusedField? field;
+        long asked = Environment.TickCount64;
         try { field = await FocusInspector.PollAsync(); }
         finally { _polling = false; }
         if (field is null) return;
@@ -65,6 +69,7 @@ public sealed class FocusLanguageEnforcer
         string sig = field.RuntimeId.Length > 0
             ? $"{field.RuntimeId}|{field.IsPassword}"
             : $"{field.ControlType}|{field.ClassName}|{field.AutomationId}|{field.IsPassword}";
+        GuessedAt = asked;
         if (sig == _lastSignature) return;
         _lastSignature = sig;
 

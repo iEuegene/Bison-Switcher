@@ -117,11 +117,14 @@ public sealed class AppSettings
         ?? SettingsFile.Read<AppSettings>(LegacyFilePath)
         ?? new AppSettings();
 
+    /// <summary>The settings and the dictionary could not be written to disk.</summary>
+    public static event Action<string>? SaveFailed;
+
     public static void Save()
     {
         if (InMemoryOnly) return;
         try { SettingsFile.Write(FilePath, Current); }
-        catch { }
+        catch (Exception e) { SaveFailed?.Invoke(e.Message); }
     }
 }
 

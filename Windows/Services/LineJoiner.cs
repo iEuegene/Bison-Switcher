@@ -32,8 +32,10 @@ public static partial class LineJoiner
             int end = i;
             while (end < lines.Length && !string.IsNullOrWhiteSpace(lines[end])) end++;
             int width = Width(lines, i, end);
+            // One line that opens with a dash may be the middle of a sentence; two are a list.
+            bool dashes = lines[i..end].Count(l => Dash().IsMatch(l.TrimStart())) >= 2;
             sb.Append(lines[i].TrimEnd());
-            for (int n = i + 1; n < end; n++) Append(sb, lines[n - 1].TrimEnd(), lines[n].TrimEnd(), width, nl, rank);
+            for (int n = i + 1; n < end; n++) Append(sb, lines[n - 1].TrimEnd(), lines[n].TrimEnd(), width, dashes, nl, rank);
             sb.Append(nl);
             i = end;
         }
@@ -49,12 +51,14 @@ public static partial class LineJoiner
         return lengths[(int)((lengths.Count - 1) * 0.75 + 0.5)];
     }
 
-    private static void Append(StringBuilder sb, string prev, string next, int width, string nl, Func<string, int> rank)
+    private static void Append(StringBuilder sb, string prev, string next, int width, bool dashes, string nl, Func<string, int> rank)
     {
-        if (StartsNew(prev, next, width)) { sb.Append(nl).Append(next); return; }
+        if (StartsNew(prev, next, width, dashes)) { sb.Append(nl).Append(next); return; }
 
         next = next.TrimStart();
         char last = prev[^1];
+        // A long link is cut where it has a mark, and every mark belongs to it.
+        if (UnfinishedUrl().IsMatch(prev)) { sb.Append(next); return; }
         if (last == '\u00AD') { sb.Length--; sb.Append(next); return; } // a soft hyphen is only ever a break
         if (last is '-' or '\u2010' && prev.Length > 1 && char.IsLetter(prev[^2]) && char.IsLower(next[0]))
         {
@@ -82,20 +86,23 @@ public static partial class LineJoiner
         return rank(head + tail) == 0 && head.Length >= 3 && tail.Length >= 3 && rank(head) > 0 && rank(tail) > 0;
     }
 
-    private static bool StartsNew(string prev, string next, int width)
+    private static bool StartsNew(string prev, string next, int width, bool dashes)
     {
         if (prev.Contains('\t') || next.Contains('\t')) return true; // table rows
+        if (Columns().IsMatch(prev.Trim()) && Columns().IsMatch(next.Trim())) return true; // the same, made of spaces
         string p = prev.Trim(), n = next.TrimStart();
         if (Bullet().IsMatch(n)) return true;
         bool closed = p[^1] is '.' or '!' or '?' or ':' or ';' or '\u2026'
             || (p.Length > 1 && p[^1] is '"' or '\u00BB' or '\u201D' or ')' && p[^2] is '.' or '!' or '?');
         // A dash opens a list item or a line of dialogue, but in Ukrainian it is also common in
         // the middle of a sentence, and then the line before it is not finished.
-        if (Dash().IsMatch(n)) return closed;
+        if (Dash().IsMatch(n)) return closed || dashes;
         if (char.IsLower(n[0])) return false;
         return p.Length < width * (closed ? 0.85 : 0.6);
     }
 
-    [GeneratedRegex(@"^(?:[•▪◦‣●○■*·]\s*\S|\d{1,3}[.)]\s+\S|\p{L}\)\s+\S)")] private static partial Regex Bullet();
+    [GeneratedRegex(@"^(?:[•▪◦‣●○■*·]\s*\S|\d{1,3}(?:\.\d{1,3})*[.)]\s+\S|\d{1,3}(?:\.\d{1,3})+\s+\p{Lu}|\p{L}\)\s+\S)")] private static partial Regex Bullet();
+    [GeneratedRegex(@"(?:https?://|www\.)\S*[-/_=&?%.+~]$", RegexOptions.IgnoreCase)] private static partial Regex UnfinishedUrl();
+    [GeneratedRegex(@"\S {3,}\S")] private static partial Regex Columns();
     [GeneratedRegex(@"^[-\u2013\u2014]\s+\S")] private static partial Regex Dash();
 }

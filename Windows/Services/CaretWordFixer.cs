@@ -72,13 +72,15 @@ public static class CaretWordFixer
         return word.Length > 0;
     }
 
-    private static int _busy;
+    private enum Job { None, Fix, Case, Paste }
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static volatile Job _running;
 
     /// <summary>UI thread. Returns false if nothing was converted.</summary>
     public static async Task<bool> FixAsync()
     {
         (string Word, string Converted)? learn = null;
-        bool ok = await RunAsync(() => Fix(out learn));
+        bool ok = await RunAsync(Job.Fix, () => Fix(out learn));
         if (ok && learn is { } l) UserWords.LearnFromHotkey(l.Word, l.Converted);
         return ok;
     }
@@ -93,22 +95,25 @@ public static class CaretWordFixer
         if (Interlocked.Exchange(ref _pasting, 1) == 1) { Volatile.Write(ref _pasteAgain, 1); return true; }
         try
         {
-            bool ok = await RunAsync(() => CleanPaste(asIs));
-            while (ok && Interlocked.Exchange(ref _pasteAgain, 0) == 1) ok = await RunAsync(() => CleanPaste(asIs));
+            bool ok = await RunAsync(Job.Paste, () => CleanPaste(asIs));
+            while (ok && Interlocked.Exchange(ref _pasteAgain, 0) == 1) ok = await RunAsync(Job.Paste, () => CleanPaste(asIs));
             return ok;
         }
         finally { Volatile.Write(ref _pasteAgain, 0); Volatile.Write(ref _pasting, 0); }
     }
 
-    public static Task<bool> ChangeCaseAsync() => RunAsync(ChangeCase);
+    public static Task<bool> ChangeCaseAsync() => RunAsync(Job.Case, ChangeCase);
 
     /// <summary>The work runs on its own STA thread: clipboard calls wait for other apps.</summary>
-    private static async Task<bool> RunAsync(Func<bool> work)
+    private static async Task<bool> RunAsync(Job job, Func<bool> work)
     {
         // An impatient second press would take the copied line for the user's clipboard.
-        if (Interlocked.Exchange(ref _busy, 1) == 1) return true;
+        if (_running == job) return true;
+        // A different hotkey waits its turn: the previous one is about to put the clipboard back.
+        if (!await Gate.WaitAsync(3000)) return false;
         try
         {
+            _running = job;
             var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
@@ -119,7 +124,7 @@ public static class CaretWordFixer
             thread.Start();
             return await done.Task;
         }
-        finally { Volatile.Write(ref _busy, 0); }
+        finally { _running = Job.None; Gate.Release(); }
     }
 
     /// <summary>Saves the clipboard, runs the work, puts the clipboard back. Saving goes first:
