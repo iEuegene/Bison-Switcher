@@ -15,6 +15,8 @@ public class HelpTests
     [InlineData("скасувати", "undo")]
     [InlineData("пароль", "english")]
     [InlineData("excel", "sheets")]
+    [InlineData("pdf", "pdf")]
+    [InlineData("склеїти рядки", "pdf")]
     [InlineData("таблиця", "sheets")]
     [InlineData("автозапуск", "startup")]
     [InlineData("словник", "dict")]

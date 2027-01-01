@@ -91,8 +91,25 @@ internal static class LiveTextCheck
         await Step("case, two lines 1", CaretWordFixer.ChangeCaseAsync, "Один\r\nДва");
         await Step("case, two lines 2", CaretWordFixer.ChangeCaseAsync, "ОДИН\r\nДВА");
 
-        bool kept = Clipboard.GetText() == "clipboard of the user";
-        log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back");
+        string now = Clipboard.GetText();
+        bool kept = now == "clipboard of the user";
+        log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back" + (kept ? "" : $" [{now}] formats: {string.Join(", ", Clipboard.GetDataObject()?.GetFormats(false) ?? Array.Empty<string>())}"));
+
+        // The same many times in a row: losing the clipboard once in a while is the kind of
+        // thing a single run doesn't show.
+        int lost = 0, wrong = 0;
+        string firstLoss = "";
+        for (int i = 0; i < 40; i++)
+        {
+            Clipboard.SetText($"user text {i}");
+            Put("один ghbdsn", 11, 0); Selected(i % 2 == 0);
+            bool ok = await CaretWordFixer.FixAsync();
+            await Task.Delay(20);
+            if (ok ? box.Text != "один привіт" : box.Text != "один ghbdsn") wrong++;
+            now = Clipboard.GetText();
+            if (now != $"user text {i}") { lost++; if (firstLoss == "") firstLoss = $" first: #{i} ok={ok} [{now}]"; }
+        }
+        log.AppendLine($"{(lost == 0 && wrong == 0 ? "ok" : "FAIL")}  40 in a row: clipboard lost {lost}, text wrong {wrong}{firstLoss}");
 
         var picture = new System.Windows.Media.Imaging.WriteableBitmap(7, 5, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
         Clipboard.SetImage(picture);
@@ -125,6 +142,23 @@ internal static class LiveTextCheck
         await Step("clean paste", () => CaretWordFixer.CleanPasteAsync(false), "\"Київ\" \u2013 https://a.ua/");
         kept = Clipboard.GetText().StartsWith('«');
         log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back after the clean paste");
+
+        Clipboard.SetText("Перший рядок абзацу з документа пере-\r\nвірка тексту і другий рядок тут.");
+        const string lines = "Перший рядок абзацу з документа пере-\r\nвірка тексту і другий рядок тут.";
+        const string joined = "Перший рядок абзацу з документа перевірка тексту і другий рядок тут.";
+        Put("до ", 3, 0);
+        await Step("paste from a PDF", () => CaretWordFixer.CleanPasteAsync(false), "до " + lines);
+        await Step("second press joins", () => CaretWordFixer.CleanPasteAsync(false), "до " + joined);
+        await Step("third press brings the lines back", () => CaretWordFixer.CleanPasteAsync(false), "до " + lines);
+        Put("", 0, 0);
+        await Step("two quick presses", async () =>
+        {
+            var one = CaretWordFixer.CleanPasteAsync(false);
+            await Task.Delay(120);
+            return await CaretWordFixer.CleanPasteAsync(false) && await one;
+        }, joined);
+        kept = Clipboard.GetText() == lines;
+        log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back after joining");
         w.Close();
         return log.ToString();
     }

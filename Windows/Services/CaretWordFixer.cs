@@ -83,7 +83,23 @@ public static class CaretWordFixer
         return ok;
     }
 
-    public static Task<bool> CleanPasteAsync(bool asIs) => RunAsync(() => CleanPaste(asIs));
+    private static int _pasting, _pasteAgain;
+
+    /// <summary>Clean paste; pressed again right after, the lines are joined into paragraphs.
+    /// The second press of a quick pair comes while the first one is still waiting to put the
+    /// clipboard back, so it is remembered and runs next.</summary>
+    public static async Task<bool> CleanPasteAsync(bool asIs)
+    {
+        if (Interlocked.Exchange(ref _pasting, 1) == 1) { Volatile.Write(ref _pasteAgain, 1); return true; }
+        try
+        {
+            bool ok = await RunAsync(() => CleanPaste(asIs));
+            while (ok && Interlocked.Exchange(ref _pasteAgain, 0) == 1) ok = await RunAsync(() => CleanPaste(asIs));
+            return ok;
+        }
+        finally { Volatile.Write(ref _pasteAgain, 0); Volatile.Write(ref _pasting, 0); }
+    }
+
     public static Task<bool> ChangeCaseAsync() => RunAsync(ChangeCase);
 
     /// <summary>The work runs on its own STA thread: clipboard calls wait for other apps.</summary>
@@ -139,6 +155,7 @@ public static class CaretWordFixer
     {
         (string, string)? word = null;
         _case = null;
+        _pasted = null;
         bool ok;
         if (_done is { } d && StillThere(d.Window, d.Activity)) ok = KeysReleased() && TakeBack(d);
         else
@@ -301,6 +318,7 @@ public static class CaretWordFixer
     private static bool ChangeCase()
     {
         _done = null;
+        _pasted = null;
         var c = _case;
         _case = null;
         if (c != null && StillThere(c.Window, c.Activity))
@@ -339,8 +357,27 @@ public static class CaretWordFixer
 
     // ---- clean paste ----
 
+    /// <summary>The last multi-line paste: the same text with and without line breaks.</summary>
+    private sealed record Pasted(string Shown, string Other, IntPtr Window, int Activity);
+    private static Pasted? _pasted;
+
     private static bool CleanPaste(bool asIs)
     {
+        _done = null;
+        _case = null;
+        var p = _pasted;
+        _pasted = null;
+        if (p != null && StillThere(p.Window, p.Activity))
+        {
+            bool swapped = WithClipboard(() =>
+            {
+                KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_Z, false, (ushort)NativeMethods.VK_CONTROL);
+                return Paste(p.Other);
+            });
+            if (swapped) _pasted = p with { Shown = p.Other, Other = p.Shown };
+            return swapped;
+        }
+
         string? text = null;
         for (int i = 0; i < 10 && text is null; i++) // another program may hold the clipboard
         {
@@ -351,7 +388,23 @@ public static class CaretWordFixer
         var s = AppSettings.Current;
         string clean = asIs ? text : TextCleaner.Clean(text, s.CleanPasteTypography, s.CleanPasteTrackers);
         if (clean.Length == 0) return false;
-        return WithClipboard(() => Paste(clean));
+        if (!WithClipboard(() => Paste(clean))) return false;
+        // In a console Ctrl+Z is not "undo", so there the first paste stays as it is.
+        if (!asIs && clean.Contains('\n') && !ForegroundIsConsole())
+        {
+            // From the raw text: cleaning drops the soft hyphens that mark a cut word.
+            string joined = TextCleaner.Clean(LineJoiner.Join(text, BestRank), s.CleanPasteTypography, s.CleanPasteTrackers);
+            if (joined != clean)
+                _pasted = new Pasted(clean, joined, NativeMethods.GetForegroundWindow(), App.AutoFix.Activity);
+        }
+        return true;
+    }
+
+    private static int BestRank(string word)
+    {
+        var found = (AppSettings.Current.RussianEnabled ? new[] { "uk", "en", "ru" } : new[] { "uk", "en" })
+            .Select(l => WordRanks.Embedded.Rank(l, word)).Where(r => r > 0).ToList();
+        return found.Count == 0 ? 0 : found.Min();
     }
 
     /// <summary>The caller puts the user's clipboard back afterwards.</summary>
@@ -429,13 +482,21 @@ public static class CaretWordFixer
         foreach (var f in formats.OrderBy(f => f == System.Windows.DataFormats.UnicodeText ? 0 : 1))
         {
             if (sw.ElapsedMilliseconds > (any ? SaveBudgetMs : 2 * SaveBudgetMs)) break;
-            try
+            bool text = f == System.Windows.DataFormats.UnicodeText, got = false;
+            // Clipboard history and managers open the clipboard for a moment after every copy.
+            // The text must not get lost over that while some lesser format is saved.
+            for (int i = 0; i < (text ? 10 : 1) && !got; i++)
             {
-                if (src.GetData(f, false) is not { } d) continue;
-                copy.SetData(f, d, false);
-                any = true;
+                if (i > 0) Thread.Sleep(15);
+                try
+                {
+                    if (src.GetData(f, false) is not { } d) continue;
+                    copy.SetData(f, d, false);
+                    any = got = true;
+                }
+                catch { }
             }
-            catch { }
+            if (text && !got) return null;
         }
         return any ? copy : null;
     }
