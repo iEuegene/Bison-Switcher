@@ -1,191 +1,241 @@
 <Window x:Class="Kright.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Bison Switcher" Width="1020" Height="680" MinWidth="880" MinHeight="580"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Bison Switcher" Width="1020" Height="700" MinWidth="880" MinHeight="600"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="True"
-        Background="#071F17" Foreground="#F7F7F7" FontSize="13"
-        FontFamily="pack://application:,,,/Fonts/#Geist"
+        Background="#42445C" Foreground="#F3F3FA" FontSize="15"
+        FontFamily="pack://application:,,,/Fonts/#Exo 2"
         TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
 
-    <!-- Inweb palette: green #003B29, lime #F0FC7E, orange #EF583D, #1C1C1C, #F7F7F7.
-         Fonts: Geist (text), Unbounded (headlines, big numbers). -->
-    <Window.Resources>
-        <FontFamily x:Key="Display">pack://application:,,,/Fonts/#Unbounded</FontFamily>
-        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <!-- Own title bar: the background runs to the top edge. Resize, snap, rounded
+         corners and the window shadow stay Windows' own. -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
+                            CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
 
-        <SolidColorBrush x:Key="BgBrush" Color="#071F17"/>
-        <SolidColorBrush x:Key="SideBrush" Color="#0A271D"/>
-        <SolidColorBrush x:Key="CardBrush" Color="#0E3125"/>
-        <SolidColorBrush x:Key="CardHiBrush" Color="#133B2D"/>
-        <SolidColorBrush x:Key="LineBrush" Color="#1F4A3B"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#F7F7F7"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#94ADA3"/>
-        <SolidColorBrush x:Key="FaintBrush" Color="#5E7D71"/>
-        <SolidColorBrush x:Key="LimeBrush" Color="#F0FC7E"/>
-        <SolidColorBrush x:Key="OrangeBrush" Color="#EF583D"/>
-        <SolidColorBrush x:Key="GreenBrush" Color="#003B29"/>
-        <SolidColorBrush x:Key="DarkBrush" Color="#1C1C1C"/>
-        <SolidColorBrush x:Key="PaperBrush" Color="#F7F7F7"/>
+    <!-- Dark slate surfaces: raised cards, recessed wells. Orange = on / as typed,
+         cyan = result. Font: Exo 2 (OFL). Mockups: see README-UA.md. -->
+    <Window.Resources>
+        <LinearGradientBrush x:Key="BgBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#42445C" Offset="0"/>
+            <GradientStop Color="#585975" Offset="0.55"/>
+            <GradientStop Color="#45475F" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SideBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#1F2338" Offset="0"/>
+            <GradientStop Color="#191C2E" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RaisedBrush" StartPoint="0,0" EndPoint="0.05,1">
+            <GradientStop Color="#63647F" Offset="0"/>
+            <GradientStop Color="#484963" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RaisedHoverBrush" StartPoint="0,0" EndPoint="0.05,1">
+            <GradientStop Color="#70718E" Offset="0"/>
+            <GradientStop Color="#535571" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RaisedDarkBrush" StartPoint="0,0" EndPoint="0.05,1">
+            <GradientStop Color="#4A4C67" Offset="0"/>
+            <GradientStop Color="#373952" Offset="1"/>
+        </LinearGradientBrush>
+        <!-- Light catches the top edge of a raised surface… -->
+        <LinearGradientBrush x:Key="RaisedEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#3CFFFFFF" Offset="0"/>
+            <GradientStop Color="#0AFFFFFF" Offset="0.25"/>
+            <GradientStop Color="#06FFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <!-- …and the bottom edge of a recessed one. Absolute: same depth at any height. -->
+        <LinearGradientBrush x:Key="WellBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,10">
+            <GradientStop Color="#11141F" Offset="0"/>
+            <GradientStop Color="#1B1F32" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WellEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#0E111C" Offset="0"/>
+            <GradientStop Color="#1B1F32" Offset="0.6"/>
+            <GradientStop Color="#30FFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="KnobOnBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#FFB75C" Offset="0"/>
+            <GradientStop Color="#F58A10" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="KnobBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#A3A5BD" Offset="0"/>
+            <GradientStop Color="#6B6D88" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="LineBrush" Color="#5914172A"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F3F3FA"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#D5D6E6"/>
+        <SolidColorBrush x:Key="FaintBrush" Color="#B9BBD1"/>
+        <SolidColorBrush x:Key="OrangeBrush" Color="#FFAB45"/>
+        <SolidColorBrush x:Key="CyanBrush" Color="#93ECF6"/>
 
         <!-- Text roles -->
         <Style x:Key="H1" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource Display}"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="30"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="H2" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource Display}"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Margin" Value="0,0,0,14"/>
-        </Style>
-        <Style x:Key="Big" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource Display}"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="Lead" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,8,0,24"/>
-        </Style>
-        <Style x:Key="CardLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-            <Setter Property="FontWeight" Value="Medium"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <!-- Card titles sit beside the skewed tile, never under it -->
-        <Style x:Key="TileLabel" TargetType="TextBlock" BasedOn="{StaticResource CardLabel}">
-            <Setter Property="Margin" Value="0,0,72,0"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Margin" Value="0,4,0,18"/>
         </Style>
         <Style x:Key="RowTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="RowDesc" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,3,0,0"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
         <Style x:Key="Status" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource LimeBrush}"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource CyanBrush}"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,8,0,0"/>
         </Style>
 
-        <!-- Surfaces -->
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource CardBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="20"/>
-            <Setter Property="Padding" Value="22"/>
+        <!-- Raised card. The shadow sits on a sibling: an Effect on the card itself
+             would rasterise its text. -->
+        <Style x:Key="Card" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="24,16"/>
             <Setter Property="Margin" Value="0,0,0,16"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Border CornerRadius="20" Background="#50516B">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#0E1020" Opacity="0.38" BlurRadius="20" ShadowDepth="6" Direction="270"/>
+                                </Border.Effect>
+                            </Border>
+                            <Border CornerRadius="20" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource RaisedEdgeBrush}"
+                                    BorderThickness="1" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Well" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource WellBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource WellEdgeBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+        </Style>
+        <Style x:Key="Segments" TargetType="Border" BasedOn="{StaticResource Well}">
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="KeyCap" TargetType="Border" BasedOn="{StaticResource Well}">
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Padding" Value="20,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="KeyText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="{StaticResource CyanBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="Divider" TargetType="Border">
             <Setter Property="Height" Value="1"/>
             <Setter Property="Background" Value="{StaticResource LineBrush}"/>
-            <Setter Property="Margin" Value="0,16"/>
-        </Style>
-        <!-- Brand stroke: the skewed parallelogram from the Inweb symbols -->
-        <Style x:Key="Tile" TargetType="Border">
-            <Setter Property="Width" Value="62"/>
-            <Setter Property="Height" Value="54"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Top"/>
-            <Setter Property="Margin" Value="0,-6,-2,0"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <SkewTransform AngleX="-14"/>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="TileGlyph" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
-            <Setter Property="FontSize" Value="22"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <SkewTransform AngleX="14"/>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Margin" Value="0,10"/>
         </Style>
 
-        <!-- Sidebar navigation -->
+        <Style x:Key="LineIcon" TargetType="Path">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="StrokeThickness" Value="1.6"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Sidebar navigation. Tag = icon geometry. -->
         <Style x:Key="NavItem" TargetType="RadioButton">
             <Setter Property="GroupName" Value="nav"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="#C6C8DC"/>
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Height" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="bg" CornerRadius="14" Padding="6,7,12,7" Background="Transparent"
-                                BorderBrush="Transparent" BorderThickness="1">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Path x:Name="mark" Data="M2,0 L6,0 L4,20 L0,20 Z" Fill="#F0FC7E"
-                                      VerticalAlignment="Center" Visibility="Hidden"/>
-                                <Border Grid.Column="1" Width="36" Height="36" CornerRadius="10"
-                                        Background="{TemplateBinding Background}">
-                                    <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                               FontSize="16" Foreground="{TemplateBinding BorderBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <ContentPresenter Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
+                        <Grid Background="Transparent">
+                            <Border x:Name="shadow" CornerRadius="13" Background="#3A3C55" Visibility="Hidden">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#000000" Opacity="0.4" BlurRadius="12" ShadowDepth="4" Direction="270"/>
+                                </Border.Effect>
+                            </Border>
+                            <Border x:Name="bg" CornerRadius="13" Padding="14,0" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource LineIcon}" Stroke="{TemplateBinding Foreground}"
+                                          Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                    <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#0F3226"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#133B2D"/>
-                                <Setter TargetName="bg" Property="BorderBrush" Value="#24533F"/>
-                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="#FFAB45"/>
+                                <Setter TargetName="shadow" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="bg" Property="Background" Value="{StaticResource RaisedDarkBrush}"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="{StaticResource RaisedEdgeBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#93ECF6"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
 
         <!-- Toggle switch -->
         <Style x:Key="Toggle" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Grid Width="46" Height="26" Background="Transparent">
-                            <Border x:Name="track" CornerRadius="13" Background="#16392C"
-                                    BorderBrush="#2E5E4C" BorderThickness="1"/>
-                            <Ellipse x:Name="knob" Width="18" Height="18" Fill="#94ADA3"
-                                     HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                        <Grid Width="52" Height="36" Background="Transparent">
+                            <Border x:Name="track" Height="28" CornerRadius="14" Background="{StaticResource WellBrush}"
+                                    BorderBrush="{StaticResource WellEdgeBrush}" BorderThickness="1"/>
+                            <Ellipse x:Name="knob" Width="22" Height="22" Fill="{StaticResource KnobBrush}"
+                                     HorizontalAlignment="Left" Margin="3,0,3,0"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="track" Property="Background" Value="#F0FC7E"/>
-                                <Setter TargetName="track" Property="BorderBrush" Value="#F0FC7E"/>
-                                <Setter TargetName="knob" Property="Fill" Value="#003B29"/>
+                                <Setter TargetName="track" Property="Background" Value="#5A3A17"/>
+                                <Setter TargetName="knob" Property="Fill" Value="{StaticResource KnobOnBrush}"/>
                                 <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
-                                <Setter TargetName="knob" Property="Margin" Value="0,0,4,0"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="track" Property="BorderBrush" Value="#93ECF6"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4"/>
@@ -196,59 +246,91 @@
             </Setter>
         </Style>
 
-        <!-- Buttons -->
-        <Style x:Key="Primary" TargetType="Button">
-            <Setter Property="Foreground" Value="#003B29"/>
-            <Setter Property="Background" Value="#F0FC7E"/>
+        <!-- Raised button -->
+        <Style x:Key="Btn" TargetType="Button">
+            <Setter Property="Foreground" Value="#F4F4FB"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="Padding" Value="20,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" CornerRadius="12" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Grid>
+                            <Border x:Name="shadow" CornerRadius="13" Background="#50516B">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#0E1020" Opacity="0.42" BlurRadius="14" ShadowDepth="5" Direction="270"/>
+                                </Border.Effect>
+                            </Border>
+                            <Border x:Name="b" CornerRadius="13" Background="{StaticResource RaisedBrush}"
+                                    BorderBrush="{StaticResource RaisedEdgeBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Opacity" Value="0.88"/>
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource RaisedHoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="b" Property="Opacity" Value="0.75"/>
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource RaisedDarkBrush}"/>
+                                <Setter TargetName="shadow" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="b" Property="BorderBrush" Value="#93ECF6"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="b" Property="Opacity" Value="0.4"/>
+                                <Setter Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource Primary}">
-            <Setter Property="Foreground" Value="#F7F7F7"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#2E5E4C"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontWeight" Value="Medium"/>
-            <Setter Property="Padding" Value="14,7"/>
-        </Style>
+        <!-- Small "remove" cross -->
         <Style x:Key="IconBtn" TargetType="Button">
-            <Setter Property="Foreground" Value="#5E7D71"/>
+            <Setter Property="Foreground" Value="#B9BBD1"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent" Padding="6">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Background="Transparent">
+                            <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="#EF583D"/>
+                                <Setter Property="Foreground" Value="#FFAB45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Window buttons. Tag = glyph geometry. -->
+        <Style x:Key="ChromeBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="#D9DAEA"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="Transparent">
+                            <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="12" Height="12"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.4"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#26FFFFFF"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -256,27 +338,33 @@
             </Setter>
         </Style>
 
-        <!-- Chips: segmented choices (sensitivity, keyboard layout) -->
+        <!-- One choice inside a Segments well -->
         <Style x:Key="Chip" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="#F7F7F7"/>
+            <Setter Property="Foreground" Value="#C6C8DC"/>
             <Setter Property="FontWeight" Value="Medium"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="b" CornerRadius="10" Padding="12,6" Background="#0B2A20"
-                                BorderBrush="#2E5E4C" BorderThickness="1">
+                        <Border x:Name="b" CornerRadius="12" Padding="{TemplateBinding Padding}" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="BorderBrush" Value="#94ADA3"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="#F0FC7E"/>
-                                <Setter TargetName="b" Property="BorderBrush" Value="#F0FC7E"/>
-                                <Setter Property="Foreground" Value="#003B29"/>
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource RaisedDarkBrush}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource RaisedEdgeBrush}"/>
+                                <Setter Property="Foreground" Value="#FFAB45"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="b" Property="BorderBrush" Value="#93ECF6"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -284,7 +372,7 @@
             </Setter>
         </Style>
 
-        <!-- Slider: lime fill on the brand-green track -->
+        <!-- Slider -->
         <Style x:Key="SliderFill" TargetType="RepeatButton">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="IsTabStop" Value="False"/>
@@ -301,31 +389,35 @@
         <Style x:Key="BrandSlider" TargetType="Slider">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
                         <Border x:Name="focus" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8" Padding="4,0">
-                            <Track x:Name="PART_Track" Height="24">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SliderFill}" Background="#F0FC7E" Command="Slider.DecreaseLarge"/>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SliderFill}" Background="#16392C" Command="Slider.IncreaseLarge"/>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb>
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Width="16" Height="16" Fill="#F0FC7E" Stroke="#003B29" StrokeThickness="2"/>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                            </Track>
+                            <Grid>
+                                <Border Style="{StaticResource Well}" Height="8" CornerRadius="4" VerticalAlignment="Center"/>
+                                <Track x:Name="PART_Track" Height="28">
+                                    <Track.DecreaseRepeatButton>
+                                        <RepeatButton Style="{StaticResource SliderFill}" Background="#FF9A1F" Command="Slider.DecreaseLarge"/>
+                                    </Track.DecreaseRepeatButton>
+                                    <Track.IncreaseRepeatButton>
+                                        <RepeatButton Style="{StaticResource SliderFill}" Background="Transparent" Command="Slider.IncreaseLarge"/>
+                                    </Track.IncreaseRepeatButton>
+                                    <Track.Thumb>
+                                        <Thumb>
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Ellipse Width="22" Height="22" Fill="{StaticResource KnobBrush}" Stroke="#8014172A" StrokeThickness="1"/>
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="focus" Property="BorderBrush" Value="#F0FC7E"/>
+                                <Setter TargetName="focus" Property="BorderBrush" Value="#93ECF6"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4"/>
@@ -337,29 +429,35 @@
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="Foreground" Value="#F7F7F7"/>
-            <Setter Property="CaretBrush" Value="#F0FC7E"/>
-            <Setter Property="SelectionBrush" Value="#F0FC7E"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#F3F3FA"/>
+            <Setter Property="CaretBrush" Value="#FFAB45"/>
+            <Setter Property="SelectionBrush" Value="#FFAB45"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Height" Value="44"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="b" CornerRadius="12" Background="#0B2A20" BorderBrush="#2E5E4C"
-                                BorderThickness="1" Padding="10,7">
+                        <Border x:Name="b" Style="{StaticResource Well}" CornerRadius="13" Padding="14,0">
                             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="b" Property="BorderBrush" Value="#F0FC7E"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="#93ECF6"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="Hyperlink">
+            <Setter Property="Foreground" Value="#93ECF6"/>
+            <Setter Property="TextDecorations" Value="{x:Null}"/>
+        </Style>
 
+        <!-- Always reserves its 10 px, so pages don't shift; the thumb shows only when there is something to scroll. -->
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="10"/>
+            <Setter Property="MinWidth" Value="10"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -369,7 +467,7 @@
                                     <Thumb>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border Background="#2C5546" CornerRadius="4" Margin="3,2"/>
+                                                <Border Background="#8D8FA9" CornerRadius="2" Margin="3,2"/>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -387,184 +485,200 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <Grid x:Name="Root" Background="{StaticResource BgBrush}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="268"/>
+            <ColumnDefinition Width="236"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- ================= SIDEBAR ================= -->
-        <Border Background="{StaticResource SideBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+        <Border Background="{StaticResource SideBrush}">
             <DockPanel Margin="16,22,16,18">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,26">
-                    <Grid Width="44" Height="34">
-                        <Path Data="M10,0 L44,0 L34,34 L0,34 Z" Fill="#F0FC7E"/>
-                        <TextBlock Text="BS" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="13"
-                                   Foreground="#003B29" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,20">
+                    <Grid Width="42" Height="42">
+                        <Border CornerRadius="13" Background="#50516B">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#000000" Opacity="0.4" BlurRadius="12" ShadowDepth="4" Direction="270"/>
+                            </Border.Effect>
+                        </Border>
+                        <Border CornerRadius="13" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource RaisedEdgeBrush}" BorderThickness="1">
+                            <TextBlock Text="BS" FontWeight="Bold" FontSize="17" Foreground="{StaticResource OrangeBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
                     </Grid>
-                    <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontFamily="{StaticResource Display}"
-                               FontWeight="Bold" FontSize="14">
-                        <Run Text="bison"/><Run Text="." Foreground="#F0FC7E"/><Run Text="switcher"/>
-                    </TextBlock>
+                    <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" FontSize="18" Text="Bison Switcher"/>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom">
-                    <Border Background="#0E3125" CornerRadius="14" Padding="12,10" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Автовиправлення" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="SideState" Text="Увімкнено" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,2,0,0"/>
-                            </StackPanel>
-                            <CheckBox x:Name="SideToggle" Grid.Column="1" Style="{StaticResource Toggle}" Click="SideToggle_Click"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource Well}" CornerRadius="16" Padding="14,10,8,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Автовиправлення" FontWeight="SemiBold" FontSize="13.5"/>
+                            <TextBlock x:Name="SideState" FontSize="13" Foreground="{StaticResource OrangeBrush}"/>
+                        </StackPanel>
+                        <CheckBox x:Name="SideToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                  AutomationProperties.Name="Автовиправлення" Click="SideToggle_Click"/>
+                    </Grid>
+                </Border>
 
                 <StackPanel>
-                    <RadioButton x:Name="NavOverview" Style="{StaticResource NavItem}" Content="Огляд" Tag="&#xE80F;"
-                                 Background="#F0FC7E" BorderBrush="#003B29" IsChecked="True" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavAutoFix" Style="{StaticResource NavItem}" Content="Автовиправлення" Tag="&#xE945;"
-                                 Background="#EF583D" BorderBrush="#F7F7F7" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavDict" Style="{StaticResource NavItem}" Content="Словник" Tag="&#xE82D;"
-                                 Background="#F7F7F7" BorderBrush="#003B29" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavApps" Style="{StaticResource NavItem}" Content="Програми" Tag="&#xE71D;"
-                                 Background="#1F5C46" BorderBrush="#F0FC7E" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavLayout" Style="{StaticResource NavItem}" Content="Розкладка" Tag="&#xE765;"
-                                 Background="#F0FC7E" BorderBrush="#003B29" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavScroll" Style="{StaticResource NavItem}" Content="Прокрутка" Tag="&#xE8CB;"
-                                 Background="#1F5C46" BorderBrush="#F7F7F7" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavSystem" Style="{StaticResource NavItem}" Content="Система" Tag="&#xE713;"
-                                 Background="#1C1C1C" BorderBrush="#F7F7F7" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavDetect" Style="{StaticResource NavItem}" Content="Діагностика" Tag="&#xEBE8;"
-                                 Background="#3A2A24" BorderBrush="#EF583D" Checked="Nav_Checked" Visibility="Collapsed"/>
+                    <RadioButton x:Name="NavOverview" Style="{StaticResource NavItem}" Content="Огляд" Checked="Nav_Checked" IsChecked="True"
+                                 Tag="M3,9 L10,3 L17,9 V17 H12 V12 H8 V17 H3 Z"/>
+                    <RadioButton x:Name="NavAutoFix" Style="{StaticResource NavItem}" Content="Автовиправлення" Checked="Nav_Checked"
+                                 Tag="M4,14 L13,5 L15,7 L6,16 L3,17 Z M14,13 V17 M12,15 H16"/>
+                    <RadioButton x:Name="NavDict" Style="{StaticResource NavItem}" Content="Словник" Checked="Nav_Checked"
+                                 Tag="M4,4 H10 V17 H4 Z M10,4 H16 V17 H10 M6,8 H8 M12,8 H14"/>
+                    <RadioButton x:Name="NavApps" Style="{StaticResource NavItem}" Content="Програми" Checked="Nav_Checked"
+                                 Tag="M3,3 H8.5 V8.5 H3 Z M11.5,3 H17 V8.5 H11.5 Z M3,11.5 H8.5 V17 H3 Z M11.5,11.5 H17 V17 H11.5 Z"/>
+                    <RadioButton x:Name="NavLayout" Style="{StaticResource NavItem}" Content="Розкладка" Checked="Nav_Checked"
+                                 Tag="M2,5 H18 V15 H2 Z M5,8 H6 M9.5,8 H10.5 M14,8 H15 M6,12 H14"/>
+                    <RadioButton x:Name="NavScroll" Style="{StaticResource NavItem}" Content="Прокрутка" Checked="Nav_Checked"
+                                 Tag="M10,2 C13.5,2 15,4.5 15,7 V13 C15,15.5 13.5,18 10,18 C6.5,18 5,15.5 5,13 V7 C5,4.5 6.5,2 10,2 Z M10,6 V9"/>
+                    <RadioButton x:Name="NavSystem" Style="{StaticResource NavItem}" Content="Система" Checked="Nav_Checked"
+                                 Tag="M3,6 H11 M15,6 H17 M3,14 H5 M9,14 H17 M13,4 V8 M7,12 V16"/>
+                    <RadioButton x:Name="NavDetect" Style="{StaticResource NavItem}" Content="Діагностика" Checked="Nav_Checked" Visibility="Collapsed"
+                                 Tag="M2,10 H6 L8,4 L12,16 L14,10 H18"/>
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- ================= PAGES ================= -->
-        <Grid Grid.Column="1">
-
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1">
+            <Button Style="{StaticResource ChromeBtn}" Tag="M1,6 H11" AutomationProperties.Name="Згорнути" Click="Minimize_Click"/>
+            <Button Style="{StaticResource ChromeBtn}" Tag="M1,1 L11,11 M11,1 L1,11" AutomationProperties.Name="Закрити" Click="Close_Click"/>
+        </StackPanel>
+        <!-- Starts below the caption strip: inside it Windows drags the window instead of clicking. -->
+        <Grid Grid.Column="1" Margin="0,40,0,0">
             <!-- ===== OVERVIEW ===== -->
-            <ScrollViewer x:Name="PageOverview" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="40,34,40,30" MaxWidth="900">
-                    <TextBlock x:Name="OvHeadline" Style="{StaticResource H1}" Text="Розкладка під контролем."/>
-                    <TextBlock x:Name="OvSub" Style="{StaticResource Lead}" Text="Пишіть як звикли — промахи розкладки виправляються на пробілі."/>
-
+            <ScrollViewer x:Name="PageOverview" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
+                    <TextBlock x:Name="OvHeadline" Style="{StaticResource H1}" Text="Розкладка під контролем"/>
+                    <TextBlock x:Name="OvSub" Style="{StaticResource Lead}" Text="Пишіть як звикли, промахи виправляються на пробілі."/>
+                    <Border Style="{StaticResource Well}" CornerRadius="20" Padding="28,20" Margin="0,0,0,16">
+                        <Grid MinHeight="66">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="OvLastLabel" FontSize="14" Foreground="{StaticResource FaintBrush}" Text="Останнє виправлення"/>
+                                <TextBlock x:Name="OvLastEmpty" FontSize="18" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="Поки нічого. Наберіть ghbdsn і натисніть пробіл."/>
+                                <WrapPanel x:Name="OvLastPair" Margin="0,4,0,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="OvFrom" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource OrangeBrush}"/>
+                                    <Path Data="M1,7 H26 M20,1.5 L26,7 L20,12.5" Stroke="{StaticResource FaintBrush}" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="16,4,16,0"/>
+                                    <TextBlock x:Name="OvTo" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource CyanBrush}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                            <Button x:Name="OvNever" Grid.Column="1" Style="{StaticResource Btn}" Content="Не виправляти" Margin="16,0,0,0"
+                                    Visibility="Collapsed" Click="OvNever_Click"/>
+                        </Grid>
+                    </Border>
+                    <ContentControl Style="{StaticResource Card}" Padding="24,12">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Велика літера на початку речення"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Після крапки, знака оклику чи питання."/>
+                                </StackPanel>
+                                <CheckBox x:Name="OvCapitalize" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Велика літера на початку речення" Click="CapitalizeCheck_Click"/>
+                            </Grid>
+                            <Border Style="{StaticResource Divider}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Виправлення описок"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="&quot;пирвіт&quot; → &quot;привіт&quot;, через правопис Windows."/>
+                                </StackPanel>
+                                <CheckBox x:Name="OvSpell" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Виправлення описок" Click="SpellCheck_Click"/>
+                            </Grid>
+                            <Border Style="{StaticResource Divider}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Вчитися на моїх діях"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Скасували заміну, і слово більше не чіпатиметься."/>
+                                </StackPanel>
+                                <CheckBox x:Name="OvLearn" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Вчитися на моїх діях" Click="LearnCheck_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </ContentControl>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition/>
                             <ColumnDefinition Width="16"/>
                             <ColumnDefinition/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
-
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Border Style="{StaticResource Tile}" Background="#F0FC7E">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE945;" Foreground="#003B29"/>
-                                </Border>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource TileLabel}" Text="Автовиправлення"/>
-                                    <TextBlock x:Name="OvAutoState" Style="{StaticResource Big}" Text="Увімк." Margin="0,10,0,4"/>
-                                    <TextBlock x:Name="OvAutoSub" Foreground="{StaticResource MutedBrush}" Text="на пробілі, Tab, Enter" TextWrapping="Wrap"/>
-                                    <CheckBox x:Name="OvToggle" Style="{StaticResource Toggle}" HorizontalAlignment="Left"
-                                              Margin="0,16,0,0" Click="OvToggle_Click"/>
+                        <ContentControl Style="{StaticResource Card}">
+                            <DockPanel LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Top">
+                                    <TextBlock Style="{StaticResource H2}" Text="Виправити вручну"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Міняє розкладку останнього слова. Ще раз: повертає." Margin="0,2,0,12"/>
                                 </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <Border Grid.Column="2" Style="{StaticResource Card}">
-                            <Grid>
-                                <Border Style="{StaticResource Tile}" Background="#EF583D">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE8FB;" Foreground="#F7F7F7"/>
-                                </Border>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource TileLabel}" Text="Виправлено"/>
-                                    <TextBlock x:Name="OvFixed" Style="{StaticResource Big}" Text="0" Margin="0,10,0,4"/>
-                                    <TextBlock x:Name="OvFixedSub" Foreground="{StaticResource MutedBrush}" Text="слів за цей запуск" TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="OvLastLabel" Foreground="{StaticResource FaintBrush}" FontSize="11" Margin="0,16,0,2"
-                                               Text="Останнє виправлення" Visibility="Collapsed"/>
-                                    <TextBlock x:Name="OvLast" Foreground="{StaticResource LimeBrush}" FontSize="13" TextWrapping="Wrap"/>
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+                                    <Border Style="{StaticResource KeyCap}">
+                                        <TextBlock x:Name="OvHotkey" Style="{StaticResource KeyText}"/>
+                                    </Border>
+                                    <Button Style="{StaticResource Btn}" Content="Змінити" Margin="10,0,0,0" Tag="layout" Click="GoTo_Click"/>
                                 </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <Border Grid.Column="4" Style="{StaticResource Card}">
-                            <Grid>
-                                <Border Style="{StaticResource Tile}" Background="#F7F7F7">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE82D;" Foreground="#003B29"/>
-                                </Border>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource TileLabel}" Text="Словники"/>
-                                    <TextBlock x:Name="OvDict" Style="{StaticResource Big}" Text="—" Margin="0,10,0,4"/>
-                                    <TextBlock x:Name="OvDictSub" Foreground="{StaticResource MutedBrush}" Text="словоформ UA + EN" TextWrapping="Wrap"/>
-                                    <TextBlock Foreground="{StaticResource LimeBrush}" FontSize="12" Margin="0,16,0,0" Text="✓ Працюють офлайн"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </Grid>
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Border Style="{StaticResource Tile}" Background="#1F5C46">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE71D;" Foreground="#F0FC7E"/>
-                                </Border>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource TileLabel}" Text="Програми-виключення"/>
-                                    <TextBlock x:Name="OvExcluded" Style="{StaticResource Big}" Text="0" Margin="0,10,0,4"/>
-                                    <TextBlock Foreground="{StaticResource MutedBrush}" Text="там автовиправлення не втручається" TextWrapping="Wrap"/>
-                                    <Button Style="{StaticResource Ghost}" Content="Керувати" Margin="0,16,0,0" Tag="apps" Click="GoTo_Click"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <Border Grid.Column="2" Style="{StaticResource Card}">
-                            <Grid>
-                                <Border Style="{StaticResource Tile}" Background="#1C1C1C">
-                                    <TextBlock Style="{StaticResource TileGlyph}" Text="&#xE70F;" Foreground="#F7F7F7"/>
-                                </Border>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource TileLabel}" Text="Мій словник"/>
-                                    <TextBlock x:Name="OvWords" Style="{StaticResource Big}" Text="0" Margin="0,10,0,4"/>
-                                    <TextBlock x:Name="OvWordsSub" Foreground="{StaticResource MutedBrush}" Text="не виправляти · нових слів" TextWrapping="Wrap"/>
-                                    <Button Style="{StaticResource Ghost}" Content="Відкрити" Margin="0,16,0,0" Tag="dict" Click="GoTo_Click"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                            </DockPanel>
+                        </ContentControl>
+                        <ContentControl Grid.Column="2" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="За цей запуск"/>
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock x:Name="OvFixed" DockPanel.Dock="Right" FontWeight="Bold" Foreground="{StaticResource OrangeBrush}"/>
+                                    <TextBlock Text="Виправлено слів" Foreground="{StaticResource MutedBrush}"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock x:Name="OvUndone" DockPanel.Dock="Right" FontWeight="Bold"/>
+                                    <TextBlock Text="Скасовано" Foreground="{StaticResource MutedBrush}"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock x:Name="OvExcluded" DockPanel.Dock="Right" FontWeight="Bold"/>
+                                    <TextBlock Text="Програм-виключень" Foreground="{StaticResource MutedBrush}"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock x:Name="OvDict" DockPanel.Dock="Right" FontWeight="Bold"/>
+                                    <TextBlock Text="Словник UA + EN" Foreground="{StaticResource MutedBrush}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </ContentControl>
                     </Grid>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== AUTO-FIX ===== -->
-            <ScrollViewer x:Name="PageAutoFix" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageAutoFix" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Автовиправлення"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Слово, набране не в тій розкладці, замінюється на пробілі, Tab або Enter, а розкладка перемикається."/>
-
-                    <Border Style="{StaticResource Card}">
+                    <TextBlock Style="{StaticResource Lead}" Text="Слово не в тій розкладці замінюється на пробілі, Tab або Enter."/>
+                    <ContentControl Style="{StaticResource Card}" Padding="24,12">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Виправляти автоматично"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="ghbdsn → привіт, руддщ → hello. Хоткей ручного виправлення працює завжди."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="ghbdsn → привіт, руддщ → hello. Хоткей працює завжди."/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoFixCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="AutoFixCheck_Click"/>
+                                <CheckBox x:Name="AutoFixCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Виправляти автоматично" Click="AutoFixCheck_Click"/>
                             </Grid>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -572,11 +686,11 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Велика літера на початку речення"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="«Привіт. мене звати…» → «Привіт. Мене звати…». Працює після . ! ? і пробілу; скорочення на кшталт «грн.», «т. д.», «e.g.» і три крапки не враховуються. Потрібна мала літера — зітріть велику Backspace і наберіть знову."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Після . ! ? і пробілу. Скорочення &quot;грн.&quot;, &quot;т. д.&quot; і три крапки не рахуються."/>
                                 </StackPanel>
-                                <CheckBox x:Name="CapitalizeCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="CapitalizeCheck_Click"/>
+                                <CheckBox x:Name="CapitalizeCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Велика літера на початку речення" Click="CapitalizeCheck_Click"/>
                             </Grid>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -584,248 +698,234 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource RowTitle}" Text="Скасувати заміну"/>
-                                    <TextBlock x:Name="UndoHintText" Style="{StaticResource RowDesc}"/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Вчитися на моїх діях"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Скасовані заміни і слова, двічі виправлені вручну, йдуть у ваш словник."/>
                                 </StackPanel>
-                                <Border Grid.Column="1" Background="#0B2A20" BorderBrush="#2E5E4C" BorderThickness="1" CornerRadius="10" Padding="10,5" VerticalAlignment="Center">
-                                    <TextBlock x:Name="UndoHotkeyText" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="12" Foreground="#F0FC7E"/>
+                                <CheckBox x:Name="LearnCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Вчитися на моїх діях" Click="LearnCheck_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Скасувати заміну"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Натисніть одразу після неї, поки не почали наступне слово. Backspace просто стирає символ."/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Style="{StaticResource KeyCap}">
+                                    <TextBlock x:Name="UndoHotkeyText" Style="{StaticResource KeyText}"/>
                                 </Border>
                             </Grid>
-                            <Border Style="{StaticResource Divider}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource RowTitle}" Text="Вчитися на моїх діях"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Слово, заміну якого ви скасували, потрапляє в «Не виправляти». Слово, двічі виправлене хоткеєм вручну, — у «Навчити нових слів»."/>
-                                </StackPanel>
-                                <CheckBox x:Name="LearnCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="LearnCheck_Click"/>
-                            </Grid>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource H2}" Text="Виправлення помилок" Margin="0,0,0,4"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Використовує перевірку правопису Windows: «пирвіт» → «привіт», «teh» → «the». Виправляє лише очевидні описки — одна зайва, пропущена чи переставлена літера — і лише якщо правильне слово є у словнику. Імена й рідкісні слова не чіпає. Скасувати — хоткеєм одразу після заміни."/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Виправлення описок"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Одна зайва, пропущена чи переставлена літера, якщо правильне слово є у словнику. Імена не чіпає."/>
                                 </StackPanel>
-                                <CheckBox x:Name="SpellCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="SpellCheck_Click"/>
+                                <CheckBox x:Name="SpellCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Виправлення описок" Click="SpellCheck_Click"/>
                             </Grid>
-                            <TextBlock x:Name="SpellStatus" Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="SpellStatus" Style="{StaticResource Status}"/>
                             <StackPanel x:Name="SpellHelp" Visibility="Collapsed" Margin="0,8,0,0">
-                                <TextBlock Style="{StaticResource RowDesc}" Margin="0"
-                                           Text="Щоб увімкнути словник: Параметри Windows → Час і мова → Мова та регіон → Додати мову → Українська (або English). Достатньо компонента «Базове введення». Після встановлення перезапустіть Bison Switcher."/>
-                                <Button Style="{StaticResource Ghost}" Content="Відкрити параметри мови" Margin="0,10,0,0" Click="OpenLanguageSettings_Click"/>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Додайте мову: Параметри Windows → Час і мова → Мова та регіон. Достатньо компонента &quot;Базове введення&quot;, потім перезапустіть BS."/>
+                                <Button Style="{StaticResource Btn}" Content="Відкрити параметри мови" Margin="0,10,0,0" Click="OpenLanguageSettings_Click"/>
                             </StackPanel>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Слова поза словником"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14"
-                                       Text="Слова зі словника (≈280 тис. форм UA, ≈190 тис. EN) виправляються однаково на будь-якому рівні. Рівень впливає лише на рідкісні слова, яких словник не знає."/>
-                            <WrapPanel>
-                                <RadioButton x:Name="SensCareful" Style="{StaticResource Chip}" GroupName="sens" Content="Обережно" Tag="0" Checked="Sens_Checked"/>
-                                <RadioButton x:Name="SensNormal" Style="{StaticResource Chip}" GroupName="sens" Content="Звичайно" Tag="1" Checked="Sens_Checked"/>
-                                <RadioButton x:Name="SensBold" Style="{StaticResource Chip}" GroupName="sens" Content="Сміливо" Tag="2" Checked="Sens_Checked"/>
-                            </WrapPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Слова поза словником"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Наскільки сміливо вгадувати рідкісні слова."/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Style="{StaticResource Segments}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="SensCareful" Style="{StaticResource Chip}" GroupName="sens" Content="Обережно" Tag="0" Checked="Sens_Checked"/>
+                                        <RadioButton x:Name="SensNormal" Style="{StaticResource Chip}" GroupName="sens" Content="Звичайно" Tag="1" Checked="Sens_Checked"/>
+                                        <RadioButton x:Name="SensBold" Style="{StaticResource Chip}" GroupName="sens" Content="Сміливо" Tag="2" Checked="Sens_Checked"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== DICTIONARY ===== -->
-            <ScrollViewer x:Name="PageDict" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageDict" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Мій словник"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Два списки, щоб підлаштувати програму під себе. Ваші правила важливіші за вбудовані словники. Можна додати кілька слів одразу через кому."/>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Не виправляти" Margin="0,0,0,6"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Text="Програма виправила те, що ви набрали навмисно? Додайте це сюди саме так, як набирали, — і заміни більше не буде."/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,6,0,14" Foreground="{StaticResource LimeBrush}"
-                                       Text="Приклад: ваш логін «vfrcbv» перетворюється на «максим». Додайте vfrcbv."/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="NeverBox" KeyDown="NeverBox_KeyDown"/>
-                                <Button Grid.Column="1" Style="{StaticResource Primary}" Content="Додати" Margin="10,0,0,0" Click="AddNever_Click"/>
-                            </Grid>
-                            <WrapPanel x:Name="NeverPanel" Margin="0,14,0,0"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Навчити нових слів" Margin="0,0,0,6"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Text="Програма не виправляє слово, бо не знає його: назву клієнта, прізвище, сленг. Додайте його сюди правильно написаним — і програма почне виправляти його, коли ви наберете його не в тій розкладці."/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,6,0,14" Foreground="{StaticResource LimeBrush}"
-                                       Text="Приклад: «інвеб» на англійській розкладці виходить «sydt,», і програма його не чіпає. Додайте інвеб — і «sydt,» стане «інвеб»."/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="AlwaysBox" KeyDown="AlwaysBox_KeyDown"/>
-                                <Button Grid.Column="1" Style="{StaticResource Primary}" Content="Додати" Margin="10,0,0,0" Click="AddAlways_Click"/>
-                            </Grid>
-                            <WrapPanel x:Name="AlwaysPanel" Margin="0,14,0,0"/>
-                        </StackPanel>
-                    </Border>
+                    <TextBlock Style="{StaticResource Lead}" Text="Ваші правила важливіші за вбудовані словники."/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <ContentControl Style="{StaticResource Card}" Padding="24,20">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Не виправляти"/>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Програма змінила те, що ви набрали навмисно? Додайте сюди так, як набирали." Margin="0,4,0,14"/>
+                                <Border Style="{StaticResource Well}" Padding="16,11" Margin="0,0,0,14">
+                                    <TextBlock FontSize="14" Foreground="#C6C8DC" TextWrapping="Wrap"><Run Text="Логін "/><Run Foreground="{StaticResource OrangeBrush}" Text="vfrcbv"/><Run Text=" ставав словом "/><Run Foreground="{StaticResource CyanBrush}" Text="максим"/><Run Text=". Додали, і лишається як є."/></TextBlock>
+                                </Border>
+                                <TextBlock FontSize="14" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6" Text="Слово або кілька через кому"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="NeverBox" AutomationProperties.Name="Не виправляти" KeyDown="NeverBox_KeyDown"/>
+                                    <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Додати" Margin="10,0,0,0" Click="AddNever_Click"/>
+                                </Grid>
+                                <WrapPanel x:Name="NeverPanel" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </ContentControl>
+                        <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="24,20">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Навчити нових слів"/>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Програма не знає назву, прізвище чи сленг? Додайте правильно написаним." Margin="0,4,0,14"/>
+                                <Border Style="{StaticResource Well}" Padding="16,11" Margin="0,0,0,14">
+                                    <TextBlock FontSize="14" Foreground="#C6C8DC" TextWrapping="Wrap"><Run Foreground="{StaticResource OrangeBrush}" Text="cysggtn"/><Run Text=" не чіпало. Додали "/><Run Foreground="{StaticResource CyanBrush}" Text="сніппет"/><Run Text=", і тепер виправляє."/></TextBlock>
+                                </Border>
+                                <TextBlock FontSize="14" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6" Text="Слово або кілька через кому"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="AlwaysBox" AutomationProperties.Name="Навчити нових слів" KeyDown="AlwaysBox_KeyDown"/>
+                                    <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Додати" Margin="10,0,0,0" Click="AddAlways_Click"/>
+                                </Grid>
+                                <WrapPanel x:Name="AlwaysPanel" Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </ContentControl>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== APPS ===== -->
-            <ScrollViewer x:Name="PageApps" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageApps" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Програми"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Де автовиправлення не потрібне, і яку розкладку вмикати в конкретній програмі."/>
-
-                    <Border Style="{StaticResource Card}" Background="{StaticResource CardHiBrush}">
-                        <StackPanel>
-                            <StackPanel.Resources>
-                                <Style x:Key="StepNum" TargetType="TextBlock">
-                                    <Setter Property="FontFamily" Value="{StaticResource Display}"/>
-                                    <Setter Property="FontWeight" Value="Bold"/>
-                                    <Setter Property="FontSize" Value="15"/>
-                                    <Setter Property="Foreground" Value="{StaticResource LimeBrush}"/>
-                                    <Setter Property="Width" Value="26"/>
-                                </Style>
-                                <Style x:Key="StepText" TargetType="TextBlock">
-                                    <Setter Property="FontSize" Value="13"/>
-                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-                                    <Setter Property="TextWrapping" Value="Wrap"/>
-                                    <Setter Property="LineHeight" Value="20"/>
-                                </Style>
-                            </StackPanel.Resources>
-                            <TextBlock Style="{StaticResource H2}" Text="Як додати програму" Margin="0,0,0,12"/>
-                            <DockPanel Margin="0,0,0,8">
-                                <TextBlock Style="{StaticResource StepNum}" Text="1"/>
-                                <TextBlock Style="{StaticResource StepText}" Text="Відкрийте потрібну програму і клацніть у ній, наприклад у грі, Photoshop чи Excel."/>
-                            </DockPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <TextBlock Style="{StaticResource StepNum}" Text="2"/>
-                                <TextBlock Style="{StaticResource StepText}" Text="Поверніться сюди: клік по значку BS у треї біля годинника. Кнопки нижче вже показуватимуть назву цієї програми."/>
-                            </DockPanel>
-                            <DockPanel Margin="0,0,0,14">
-                                <TextBlock Style="{StaticResource StepNum}" Text="3"/>
-                                <TextBlock Style="{StaticResource StepText}" Text="Натисніть кнопку в потрібній картці:"/>
-                            </DockPanel>
-                            <TextBlock Style="{StaticResource StepText}" Margin="26,0,0,6">
-                                <Run FontWeight="SemiBold" Foreground="{StaticResource LimeBrush}" Text="Виключення"/>
-                                <Run Text="— BS перестане виправляти слова в цій програмі. Для ігор, редакторів коду й програм, де літери працюють як гарячі клавіші. Хоткей ручного виправлення там і далі працює."/>
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource StepText}" Margin="26,0,0,12">
-                                <Run FontWeight="SemiBold" Foreground="{StaticResource LimeBrush}" Text="Розкладка для програми"/>
-                                <Run Text="— щоразу, як ви переходите в цю програму, вмикатиметься вибрана мова. Спершу виберіть UA чи EN поруч із кнопкою, а картку ввімкніть перемикачем праворуч."/>
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="26,0,0,0" Text="Прибрати програму зі списку — кнопка праворуч від її назви. Розкладку для вже доданої програми можна змінити просто в рядку."/>
-                        </StackPanel>
+                    <TextBlock Style="{StaticResource Lead}" Text="Де не виправляти і яку розкладку вмикати."/>
+                    <Border Style="{StaticResource Well}" CornerRadius="16" Padding="20,13" Margin="0,0,0,16">
+                        <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Клацніть у потрібній програмі, поверніться сюди через значок BS у треї і натисніть кнопку. Назва програми вже буде на ній."/>
                     </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Виключення" Margin="0,0,0,4"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14" Text="Автовиправлення тут вимкнене, хоткей працює. Перейдіть у потрібну програму, потім поверніться і натисніть кнопку."/>
+                            <TextBlock Style="{StaticResource H2}" Text="Виключення"/>
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Автовиправлення вимкнене, хоткей працює. Для ігор, редакторів коду і програм з гарячими клавішами." Margin="0,2,0,12"/>
                             <StackPanel x:Name="ExcludedPanel"/>
-                            <Button x:Name="ExcludeAppButton" Style="{StaticResource Primary}" Content="+ Виключити поточну програму"
-                                    Margin="0,12,0,0" Click="ExcludeAppButton_Click"/>
+                            <Button x:Name="ExcludeAppButton" Style="{StaticResource Btn}" Content="+ Виключити поточну програму" Margin="0,6,0,0" Click="ExcludeAppButton_Click"/>
                             <TextBlock x:Name="ExcludeStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource H2}" Text="Розкладка для програми" Margin="0,0,0,4"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Коли програма отримує фокус, вмикається вибрана розкладка."/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Розкладка для програми"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Вмикається щоразу, як ви переходите в програму."/>
                                 </StackPanel>
-                                <CheckBox x:Name="AppLangCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="AppLangCheck_Click"/>
+                                <CheckBox x:Name="AppLangCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Розкладка для програми" Click="AppLangCheck_Click"/>
                             </Grid>
-                            <StackPanel x:Name="RulesPanel" Margin="0,14,0,0"/>
+                            <StackPanel x:Name="RulesPanel" Margin="0,12,0,0"/>
                             <WrapPanel Margin="0,12,0,0">
-                                <StackPanel x:Name="AddLayoutChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Button x:Name="AddAppButton" Style="{StaticResource Ghost}" Content="+ Додати поточну програму" Click="AddAppButton_Click"/>
+                                <Border Style="{StaticResource Segments}" Margin="0,0,12,0">
+                                    <StackPanel x:Name="AddLayoutChips" Orientation="Horizontal"/>
+                                </Border>
+                                <Button x:Name="AddAppButton" Style="{StaticResource Btn}" Content="+ Додати поточну програму" Click="AddAppButton_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="AddAppStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource H2}" Text="Розкладка для чату Teams" Margin="0,0,0,4"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Відкрийте чат у Teams, потім натисніть кнопку — розкладка вмикатиметься для цього співрозмовника."/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Розкладка для чату Teams"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Своя мова для кожного співрозмовника. Відкрийте чат і натисніть кнопку."/>
                                 </StackPanel>
-                                <CheckBox x:Name="ContactLangCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="ContactLangCheck_Click"/>
+                                <CheckBox x:Name="ContactLangCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Розкладка для чату Teams" Click="ContactLangCheck_Click"/>
                             </Grid>
-                            <StackPanel x:Name="ContactRulesPanel" Margin="0,14,0,0"/>
+                            <StackPanel x:Name="ContactRulesPanel" Margin="0,12,0,0"/>
                             <WrapPanel Margin="0,12,0,0">
-                                <StackPanel x:Name="ContactLayoutChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Button x:Name="AddContactButton" Style="{StaticResource Ghost}" Content="+ Додати поточний чат Teams" Click="AddContactButton_Click"/>
+                                <Border Style="{StaticResource Segments}" Margin="0,0,12,0">
+                                    <StackPanel x:Name="ContactLayoutChips" Orientation="Horizontal"/>
+                                </Border>
+                                <Button x:Name="AddContactButton" Style="{StaticResource Btn}" Content="+ Додати поточний чат Teams" Click="AddContactButton_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="AddContactStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== LAYOUT ===== -->
-            <ScrollViewer x:Name="PageLayout" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageLayout" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Розкладка"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Ручне виправлення і поля, де англійська потрібна завжди."/>
-
-                    <Border Style="{StaticResource Card}">
+                    <TextBlock Style="{StaticResource Lead}" Text="Ручне виправлення і поля, де завжди потрібна англійська."/>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Хоткей ручного виправлення" Margin="0,0,0,4"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14" Text="Переписує останнє набране слово в іншій розкладці, навіть якщо після нього вже стоїть пробіл. Натисніть ще раз, щоб повернути як було. Працює в будь-якій програмі. Можна призначити й окрему клавішу без Ctrl чи Alt: PageUp, PageDown, Insert, Pause або F1–F24."/>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Background="#0B2A20" BorderBrush="#2E5E4C" BorderThickness="1" CornerRadius="12" Padding="14,8">
-                                    <TextBlock x:Name="HotkeyText" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="13" Foreground="#F0FC7E"/>
-                                </Border>
-                                <Button x:Name="RecordButton" Style="{StaticResource Ghost}" Content="Змінити…" Margin="10,0,0,0" Click="RecordButton_Click"/>
-                            </StackPanel>
-                            <TextBlock x:Name="HotkeyStatus" Style="{StaticResource RowDesc}" Margin="0,10,0,0" Foreground="#FFB86B" TextWrapping="Wrap" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Англійська автоматично"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource RowTitle}" Text="Поля email, URL і паролів"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="У полях пароля автовиправлення ще й повністю вимикається."/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Хоткей ручного виправлення"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Переписує останнє слово в іншій розкладці. Ще раз: повертає."/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoLangCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="AutoLangCheck_Click"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Style="{StaticResource KeyCap}">
+                                        <TextBlock x:Name="HotkeyText" Style="{StaticResource KeyText}"/>
+                                    </Border>
+                                    <Button x:Name="RecordButton" Style="{StaticResource Btn}" Content="Змінити" Margin="10,0,0,0" Click="RecordButton_Click"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Можна комбінацію з Ctrl чи Alt або окрему клавішу: PageUp, PageDown, Insert, Pause, F1–F24." Margin="0,10,0,0"/>
+                            <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Status}" Foreground="#FFB0A3" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Англійська автоматично" Margin="0,0,0,10"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Поля email, URL і паролів"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="У полях пароля автовиправлення ще й вимикається."/>
+                                </StackPanel>
+                                <CheckBox x:Name="AutoLangCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Поля email, URL і паролів" Click="AutoLangCheck_Click"/>
                             </Grid>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -833,110 +933,109 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Адресний рядок браузера"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Chrome, Edge, Brave, Opera, Vivaldi, Firefox. Український запит, набраний латиницею, виправиться сам."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Chrome, Edge, Brave, Opera, Vivaldi, Firefox."/>
                                 </StackPanel>
-                                <CheckBox x:Name="AddressBarCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="AddressBarCheck_Click"/>
+                                <CheckBox x:Name="AddressBarCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Адресний рядок браузера" Click="AddressBarCheck_Click"/>
                             </Grid>
-                            <TextBlock x:Name="AutoLangStatus" Style="{StaticResource Status}"/>
+                            <TextBlock x:Name="AutoLangStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== SMOOTH SCROLL ===== -->
-            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Плавна прокрутка"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Один клік коліщатка — не ривок на три рядки, а плавний рух сторінки. Для миші з коліщатком; тачпад і коліщатка з високою точністю не чіпаються."/>
-
-                    <Border Style="{StaticResource Card}">
+                    <TextBlock Style="{StaticResource Lead}" Text="Сторінка їде плавно, а не стрибає по три рядки."/>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource RowTitle}" Text="Плавна прокрутка коліщатком"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Ctrl + коліщатко (масштаб) і бічний нахил коліщатка лишаються як є."/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Відчуття"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="ScrollCheck_Click"/>
+                                <Border Grid.Column="1" Style="{StaticResource Segments}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="PresetSoft" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="М'який" Tag="0" Checked="ScrollPreset_Checked"/>
+                                        <RadioButton x:Name="PresetStandard" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="Стандарт" Tag="1" Checked="ScrollPreset_Checked"/>
+                                        <RadioButton x:Name="PresetFast" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="Швидкий" Tag="2" Checked="ScrollPreset_Checked"/>
+                                        <RadioButton x:Name="PresetCustom" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="Власний" Tag="3" Checked="ScrollPreset_Checked"/>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
-                            <TextBlock x:Name="ScrollLiveText" Margin="0,14,0,0" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Відчуття" Margin="0,0,0,4"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14" Text="Виберіть готовий варіант або підлаштуйте повзунки — тоді вибір стане «Власний»."/>
-                            <WrapPanel Margin="0,0,0,18">
-                                <RadioButton x:Name="PresetSoft" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="М'який" Tag="0" Checked="ScrollPreset_Checked"/>
-                                <RadioButton x:Name="PresetStandard" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="Стандарт" Tag="1" Checked="ScrollPreset_Checked"/>
-                                <RadioButton x:Name="PresetFast" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="Швидкий" Tag="2" Checked="ScrollPreset_Checked"/>
-                                <RadioButton x:Name="PresetCustom" Style="{StaticResource Chip}" GroupName="scrollPreset" Content="Власний" Tag="3" Checked="ScrollPreset_Checked"/>
-                            </WrapPanel>
-
-                            <Grid Margin="0,0,0,12">
+                            <Border Height="8"/>
+                            <Grid Height="40">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="190"/>
+                                    <ColumnDefinition Width="170"/>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="80"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Відстань за клік" VerticalAlignment="Center"/>
-                                <Slider x:Name="StepSlider" Grid.Column="1" Style="{StaticResource BrandSlider}" Minimum="50" Maximum="200"
+                                <TextBlock Text="Відстань за клік" FontWeight="Medium" VerticalAlignment="Center"/>
+                                <Slider x:Name="StepSlider" Grid.Column="1" Style="{StaticResource BrandSlider}" Minimum="50" Maximum="200" VerticalAlignment="Center"
                                         SmallChange="5" LargeChange="25" TickFrequency="5" IsSnapToTickEnabled="True"
                                         AutomationProperties.Name="Відстань за клік" ValueChanged="ScrollSlider_ValueChanged"/>
                                 <TextBlock x:Name="StepValue" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           FontFamily="{StaticResource Display}" FontWeight="Bold" Foreground="#F0FC7E"/>
+                                           FontWeight="SemiBold" Foreground="{StaticResource OrangeBrush}"/>
                             </Grid>
-                            <Grid Margin="0,0,0,12">
+                            <Grid Height="40">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="190"/>
+                                    <ColumnDefinition Width="170"/>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="80"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Тривалість руху" VerticalAlignment="Center"/>
-                                <Slider x:Name="DurationSlider" Grid.Column="1" Style="{StaticResource BrandSlider}" Minimum="100" Maximum="800"
+                                <TextBlock Text="Тривалість руху" FontWeight="Medium" VerticalAlignment="Center"/>
+                                <Slider x:Name="DurationSlider" Grid.Column="1" Style="{StaticResource BrandSlider}" Minimum="100" Maximum="800" VerticalAlignment="Center"
                                         SmallChange="20" LargeChange="100" TickFrequency="20" IsSnapToTickEnabled="True"
                                         AutomationProperties.Name="Тривалість руху" ValueChanged="ScrollSlider_ValueChanged"/>
                                 <TextBlock x:Name="DurationValue" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           FontFamily="{StaticResource Display}" FontWeight="Bold" Foreground="#F0FC7E"/>
+                                           FontWeight="SemiBold" Foreground="{StaticResource OrangeBrush}"/>
                             </Grid>
-                            <Grid>
+                            <Grid Height="40">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="190"/>
+                                    <ColumnDefinition Width="170"/>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="80"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Прискорення"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="коли крутите швидко"/>
-                                </StackPanel>
-                                <Slider x:Name="AccelSlider" Grid.Column="1" Style="{StaticResource BrandSlider}" Minimum="1" Maximum="4"
+                                <TextBlock Text="Прискорення" FontWeight="Medium" VerticalAlignment="Center"/>
+                                <Slider x:Name="AccelSlider" Grid.Column="1" Style="{StaticResource BrandSlider}" Minimum="1" Maximum="4" VerticalAlignment="Center"
                                         SmallChange="0.25" LargeChange="0.5" TickFrequency="0.25" IsSnapToTickEnabled="True"
                                         AutomationProperties.Name="Прискорення" ValueChanged="ScrollSlider_ValueChanged"/>
                                 <TextBlock x:Name="AccelValue" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           FontFamily="{StaticResource Display}" FontWeight="Bold" Foreground="#F0FC7E"/>
+                                           FontWeight="SemiBold" Foreground="{StaticResource OrangeBrush}"/>
                             </Grid>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}" Padding="24,12">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Де працює"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Style="{StaticResource RowTitle}" Text="Shift + коліщатко теж плавно"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Горизонтальна прокрутка широких таблиць і таймлайнів."/>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Прокручувати плавно"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Для миші з коліщатком, тачпад не змінюється. Ctrl + коліщатко лишається як є."/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShiftScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="ShiftScrollCheck_Click"/>
+                                <CheckBox x:Name="ScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Прокручувати плавно" Click="ScrollCheck_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="ScrollLiveText" Style="{StaticResource Status}" Margin="0,4,0,0"/>
+                            <Border Style="{StaticResource Divider}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Shift + коліщатко"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Вбік по широких таблицях і таймлайнах."/>
+                                </StackPanel>
+                                <CheckBox x:Name="ShiftScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Shift + коліщатко" Click="ShiftScrollCheck_Click"/>
                             </Grid>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -944,56 +1043,65 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Вимикати в іграх"/>
-                                    <TextBlock x:Name="GameScrollDesc" Style="{StaticResource RowDesc}" Text="Ігри зі Steam, Epic, GOG, Riot, Ubisoft, EA, Xbox і ті, що Windows сама позначила як гру. Штучна прокрутка в грі збиває перемикання зброї й може не сподобатися античиту."/>
+                                    <TextBlock x:Name="GameScrollDesc" Style="{StaticResource RowDesc}" Text="Steam, Epic, GOG, Riot, Ubisoft, EA, Xbox. Інакше коліщатко може збивати вибір зброї, та й античит таке не любить."/>
                                 </StackPanel>
-                                <CheckBox x:Name="GameScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="GameScrollCheck_Click"/>
+                                <CheckBox x:Name="GameScrollCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Вимикати в іграх" Click="GameScrollCheck_Click"/>
                             </Grid>
-                            <Border Style="{StaticResource Divider}"/>
-                            <TextBlock Style="{StaticResource RowTitle}" Text="LibreOffice Calc: рядок за рядком"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,3,0,12"
-                                       Text="Calc прокручує аркуш лише цілими рядками, тому один клік розкладається на кілька кроків по рядку. Який спосіб приймає ваша версія — перевіряємо: відкрийте аркуш, виберіть A, покрутіть коліщатко, потім B і C. Залиште той, з яким аркуш іде рівно по одному рядку."/>
-                            <WrapPanel>
-                                <RadioButton x:Name="CalcA" Style="{StaticResource Chip}" GroupName="calc" Content="A" Tag="0" Checked="CalcMethod_Checked"/>
-                                <RadioButton x:Name="CalcB" Style="{StaticResource Chip}" GroupName="calc" Content="B" Tag="1" Checked="CalcMethod_Checked"/>
-                                <RadioButton x:Name="CalcC" Style="{StaticResource Chip}" GroupName="calc" Content="C" Tag="2" Checked="CalcMethod_Checked"/>
-                                <RadioButton x:Name="CalcOff" Style="{StaticResource Chip}" GroupName="calc" Content="Як у Calc" Tag="3" Checked="CalcMethod_Checked"/>
-                            </WrapPanel>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Без плавної прокрутки" Margin="0,0,0,4"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,14" Text="Програми, де коліщатко лишається звичайним. Перейдіть у потрібну програму, потім поверніться і натисніть кнопку."/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="LibreOffice Calc"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Calc гортає цілими рядками. Спробуйте A, B, C і лишіть той, де аркуш іде рівно по рядку."/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Style="{StaticResource Segments}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="CalcA" Style="{StaticResource Chip}" GroupName="calc" Content="A" Tag="0" Checked="CalcMethod_Checked"/>
+                                        <RadioButton x:Name="CalcB" Style="{StaticResource Chip}" GroupName="calc" Content="B" Tag="1" Checked="CalcMethod_Checked"/>
+                                        <RadioButton x:Name="CalcC" Style="{StaticResource Chip}" GroupName="calc" Content="C" Tag="2" Checked="CalcMethod_Checked"/>
+                                        <RadioButton x:Name="CalcOff" Style="{StaticResource Chip}" GroupName="calc" Content="Як у Calc" Tag="3" Checked="CalcMethod_Checked"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Без плавної прокрутки"/>
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Програми, де коліщатко лишається звичайним. Побувайте в програмі, поверніться і натисніть кнопку." Margin="0,2,0,12"/>
                             <StackPanel x:Name="ScrollExcludedPanel"/>
-                            <Button x:Name="ScrollExcludeButton" Style="{StaticResource Primary}" Content="+ Вимкнути в поточній програмі"
-                                    Margin="0,12,0,0" Click="ScrollExcludeButton_Click"/>
+                            <Button x:Name="ScrollExcludeButton" Style="{StaticResource Btn}" Content="+ Вимкнути в поточній програмі" Margin="0,6,0,0" Click="ScrollExcludeButton_Click"/>
                             <TextBlock x:Name="ScrollExcludeStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== SYSTEM ===== -->
-            <ScrollViewer x:Name="PageSystem" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageSystem" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Система"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Запуск, приватність і службове."/>
-
-                    <Border Style="{StaticResource Card}">
+                    <TextBlock Style="{StaticResource Lead}" Text="Запуск, оновлення і приватність."/>
+                    <ContentControl Style="{StaticResource Card}" Padding="24,12">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Запускати разом з Windows"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Bison Switcher стартує у треї після входу в систему."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="BS стартує в треї після входу."/>
                                 </StackPanel>
-                                <CheckBox x:Name="StartupCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="StartupCheck_Click"/>
+                                <CheckBox x:Name="StartupCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Запускати разом з Windows" Click="StartupCheck_Click"/>
                             </Grid>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -1001,12 +1109,12 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Працювати і в адмін-вікнах"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Windows не дає звичайній програмі вводити текст і прокручувати у вікнах, запущених від адміністратора (Диспетчер завдань, інсталятори). З цим перемикачем увесь BS, разом з автовиправленням, працює з правами адміністратора. Windows попросить дозвіл один раз; далі BS стартує з Windows уже з цими правами."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Диспетчер завдань, інсталятори. Увесь BS працюватиме з правами адміністратора, Windows попросить дозвіл один раз."/>
                                     <TextBlock x:Name="AdminStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AdminCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="AdminCheck_Click"/>
+                                <CheckBox x:Name="AdminCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Працювати і в адмін-вікнах" Click="AdminCheck_Click"/>
                             </Grid>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -1014,24 +1122,31 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Діагностика"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Показує вкладку з тим, що програма бачить і чому вирішила виправити чи залишити слово."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Сторінка з поясненням, чому слово виправлене чи ні."/>
                                 </StackPanel>
-                                <CheckBox x:Name="DebugCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="DebugCheck_Click"/>
+                                <CheckBox x:Name="DebugCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Діагностика" Click="DebugCheck_Click"/>
                             </Grid>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="Оновлення" Margin="0,0,0,4"/>
-                            <TextBlock x:Name="UpdateCurrentText" Style="{StaticResource RowDesc}" Margin="0,0,0,14"/>
-                            <Button x:Name="CheckUpdatesButton" Style="{StaticResource Primary}" Content="Перевірити оновлення" Click="CheckUpdates_Click"/>
-                            <TextBlock x:Name="UpdateStatus" Margin="0,12,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="Collapsed"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Оновлення"/>
+                                    <TextBlock x:Name="UpdateCurrentText" Style="{StaticResource RowDesc}"/>
+                                </StackPanel>
+                                <Button x:Name="CheckUpdatesButton" Style="{StaticResource Btn}" Content="Перевірити оновлення" Grid.Column="1" Click="CheckUpdates_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="UpdateStatus" Margin="0,10,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="Collapsed"/>
                             <WrapPanel x:Name="UpdateActions" Margin="0,10,0,0" Visibility="Collapsed">
-                                <Button Style="{StaticResource Ghost}" Content="Перейти на GitHub" Margin="0,0,10,0" Click="OpenRelease_Click"/>
-                                <Button x:Name="InstallUpdateButton" Style="{StaticResource Primary}" Content="Скачати та встановити" Click="InstallUpdate_Click"/>
+                                <Button x:Name="InstallUpdateButton" Style="{StaticResource Btn}" Content="Завантажити і встановити" Margin="0,0,12,0" Click="InstallUpdate_Click"/>
+                                <Button Style="{StaticResource Btn}" Content="Відкрити на GitHub" Click="OpenRelease_Click"/>
                             </WrapPanel>
                             <Border Style="{StaticResource Divider}"/>
                             <Grid>
@@ -1039,89 +1154,93 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Перевіряти автоматично"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Раз на день програма дивиться, чи є нова версія на GitHub, і повідомляє в треї. Нічого, крім цього запиту, в інтернет не надсилається."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Раз на день, повідомлення в треї."/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoUpdateCheck" Grid.Column="1" Style="{StaticResource Toggle}" Click="AutoUpdateCheck_Click"/>
+                                <CheckBox x:Name="AutoUpdateCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Перевіряти автоматично" Click="AutoUpdateCheck_Click"/>
                             </Grid>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource H2}" Text="Приватність"/>
-                            <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"><Run Text="✓  " Foreground="#F0FC7E"/><Run Text="Набраний текст нікуди не передається. Єдиний запит в інтернет — перевірка оновлень на GitHub, і її можна вимкнути."/></TextBlock>
-                            <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"><Run Text="✓  " Foreground="#F0FC7E"/><Run Text="Без журналу: у пам'яті лише поточне слово, на диск нічого не пишеться."/></TextBlock>
-                            <TextBlock TextWrapping="Wrap"><Run Text="✓  " Foreground="#F0FC7E"/><Run Text="Поля паролів: перехоплення вимикається, поки курсор у такому полі."/></TextBlock>
+                            <DockPanel Margin="0,8,0,0">
+                                <Path Data="M2,9 L6,13 L14,4" Stroke="{StaticResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                                <TextBlock Text="Набраний текст нікуди не передається." TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <Path Data="M2,9 L6,13 L14,4" Stroke="{StaticResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                                <TextBlock Text="На диску лише ваш словник і слова, виправлені вручну." TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <Path Data="M2,9 L6,13 L14,4" Stroke="{StaticResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                                <TextBlock Text="У полях паролів BS нічого не читає." TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <Path Data="M2,9 L6,13 L14,4" Stroke="{StaticResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                                <TextBlock Text="В інтернет ходить лише по нові версії на GitHub." TextWrapping="Wrap"/>
+                            </DockPanel>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock x:Name="VersionText" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="15"/>
-                            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap">
-                                <Run Text="Створено для співробітників агенції performance-маркетингу "/>
-                                <Hyperlink NavigateUri="https://inweb.ua/ua/" Foreground="#F0FC7E"
-                                           RequestNavigate="Hyperlink_RequestNavigate">inweb</Hyperlink><Run Text="."/>
-                            </TextBlock>
-                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
-                                <Run Text="Є пропозиція чи побажання? Пишіть: "/>
-                                <Hyperlink NavigateUri="mailto:y.buivol@inweb.ua?subject=Bison%20Switcher" Foreground="#F0FC7E"
-                                           RequestNavigate="Hyperlink_RequestNavigate">y.buivol@inweb.ua</Hyperlink>
-                            </TextBlock>
-                            <TextBlock Margin="0,8,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12">
-                                <Hyperlink NavigateUri="https://github.com/iEuegene/Bison-Switcher" Foreground="#F0FC7E"
-                                           RequestNavigate="Hyperlink_RequestNavigate">Bison Switcher на GitHub</Hyperlink>
-                                <Run Text="  ·  на основі "/>
-                                <Hyperlink NavigateUri="https://github.com/walteryaron/Kright" Foreground="#F0FC7E"
-                                           RequestNavigate="Hyperlink_RequestNavigate">Kright</Hyperlink>
-                                <Run Text=" (Yaron Walter, MIT) · шрифти Geist та Unbounded (OFL)"/>
-                            </TextBlock>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="VersionText" Style="{StaticResource H2}"/>
+                                    <TextBlock Style="{StaticResource RowDesc}"><Hyperlink NavigateUri="https://github.com/iEuegene/Bison-Switcher" RequestNavigate="Hyperlink_RequestNavigate">Код на GitHub</Hyperlink><Run Text=". На основі "/><Hyperlink NavigateUri="https://github.com/walteryaron/Kright" RequestNavigate="Hyperlink_RequestNavigate">Kright</Hyperlink><Run Text=" (Yaron Walter, MIT). Шрифт Exo 2 (OFL)."/></TextBlock>
+                                </StackPanel>
+                                <Button Style="{StaticResource Btn}" Content="Запропонувати ідею" Grid.Column="1" Click="Feedback_Click"/>
+                            </Grid>
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ===== DIAGNOSTICS (Debug) ===== -->
-            <ScrollViewer x:Name="PageDetect" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="40,34,40,30" MaxWidth="820">
+            <ScrollViewer x:Name="PageDetect" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
                     <TextBlock Style="{StaticResource H1}" Text="Діагностика"/>
-                    <TextBlock Style="{StaticResource Lead}" Text="Тут видно, чому програма виправила слово або залишила його як є. Корисно, коли заміна спрацювала не там або не спрацювала там, де мала."/>
-
-                    <Border Style="{StaticResource Card}">
+                    <TextBlock Style="{StaticResource Lead}" Text="Чому програма виправила слово або лишила як є."/>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardLabel}" Text="Останнє набране слово"/>
-                            <TextBlock x:Name="DiagWord" Margin="0,10,0,0" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="18" TextWrapping="Wrap" Text="—"/>
-                            <TextBlock x:Name="DiagVerdict" Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="DiagReason" Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="AutoFixDecisionText" Margin="0,12,0,0" FontSize="11" Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap"/>
+                            <TextBlock FontSize="14" Foreground="{StaticResource FaintBrush}" Text="Останнє набране слово"/>
+                            <TextBlock x:Name="DiagWord" Margin="0,6,0,0" FontWeight="SemiBold" FontSize="24" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DiagVerdict" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DiagReason" Style="{StaticResource RowDesc}"/>
+                            <TextBlock x:Name="AutoFixDecisionText" Margin="0,10,0,0" FontSize="13" Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardLabel}" Text="Поле, у якому ви друкуєте"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Margin="0,4,0,8" Text="Залиште це вікно відкритим поруч і клацніть у поле іншої програми — тут з'явиться його тип. У полях пароля автовиправлення вимикається."/>
-                            <TextBlock x:Name="AppLabel" Margin="0,6,0,0"/>
-                            <TextBlock x:Name="GuessText" Margin="0,4,0,0" FontWeight="SemiBold" Foreground="#F0FC7E"/>
+                            <TextBlock Style="{StaticResource H2}" Text="Поле, у якому ви друкуєте"/>
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Залиште вікно поруч і клацніть у поле іншої програми, тут з'явиться його тип."/>
+                            <TextBlock x:Name="AppLabel" Margin="0,10,0,0"/>
+                            <TextBlock x:Name="GuessText" Margin="0,4,0,0" FontWeight="SemiBold" Foreground="{StaticResource CyanBrush}"/>
                             <Border Style="{StaticResource Divider}"/>
                             <TextBlock x:Name="TypedText" Foreground="{StaticResource MutedBrush}"/>
-                            <TextBlock x:Name="ConvertedText" Margin="0,6,0,0" FontFamily="{StaticResource Display}" FontWeight="Bold" FontSize="20" Foreground="#F0FC7E"/>
-                            <TextBlock x:Name="GibberishText" Margin="0,6,0,0" FontSize="12"/>
-                            <Button x:Name="ReplaceButton" Style="{StaticResource Ghost}" Content="Замінити в полі" Margin="0,12,0,0" Click="ReplaceButton_Click"/>
-                            <TextBlock x:Name="ReplaceResult" Margin="0,6,0,0" FontSize="12"/>
+                            <TextBlock x:Name="ConvertedText" Margin="0,4,0,0" FontWeight="SemiBold" FontSize="22" Foreground="{StaticResource CyanBrush}"/>
+                            <TextBlock x:Name="GibberishText" Margin="0,4,0,0" FontSize="14"/>
+                            <Button x:Name="ReplaceButton" Style="{StaticResource Btn}" Content="Замінити в полі" Margin="0,10,0,0" Click="ReplaceButton_Click"/>
+                            <TextBlock x:Name="ReplaceResult" Style="{StaticResource Status}"/>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardLabel}" Text="Розкладки"/>
-                            <TextBlock x:Name="LanguagesText" Margin="0,6,0,0"/>
-                            <TextBlock x:Name="LayoutMapText" Margin="0,12,0,0" FontFamily="Consolas" FontSize="11"
+                            <TextBlock Style="{StaticResource H2}" Text="Розкладки"/>
+                            <TextBlock x:Name="LanguagesText" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="LayoutMapText" Margin="0,10,0,0" FontFamily="Consolas" FontSize="12"
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

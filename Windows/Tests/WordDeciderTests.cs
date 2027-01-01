@@ -53,8 +53,8 @@ public class WordDeciderTests
     [Fact]
     public void AlwaysList_Wins()
     {
-        var o = Opts with { Always = new HashSet<string> { "інвеб" } };
-        Assert.True(D("sydt,", "інвеб", "en", "uk", o).Convert);
+        var o = Opts with { Always = new HashSet<string> { "сніпеб" } };
+        Assert.True(D("cysgt,", "сніпеб", "en", "uk", o).Convert);
     }
 
     [Fact]

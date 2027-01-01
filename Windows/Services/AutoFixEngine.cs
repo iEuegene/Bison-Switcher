@@ -79,8 +79,10 @@ public sealed class AutoFixEngine : IDisposable
     /// <summary>Counters for this run only (never persisted).</summary>
     public int FixCount => _fixCount;
     public int UndoCount => _undoCount;
-    /// <summary>Last applied fix as "typed → fixed", for the overview.</summary>
-    public string? LastFixText { get; private set; }
+    /// <summary>Last change on screen, for the overview. <c>NeverKey</c> is what goes
+    /// to "never fix" if the user rejects it; null when the change was their own.</summary>
+    public sealed record Change(string From, string To, string? NeverKey, bool Undone = false);
+    public Change? LastChange { get; private set; }
     private int _fixCount, _undoCount;
 
     /// <summary>Raised on the UI thread.</summary>
@@ -677,7 +679,7 @@ public sealed class AutoFixEngine : IDisposable
         Interlocked.Increment(ref _fixCount);
         _lastInserted = inserted;
         if (removed == typed) _fixedToHkl = other.Hkl; // only this word on screen, now in the other layout
-        LastFixText = $"{removed} → {inserted}";
+        LastChange = new Change(removed, inserted, WordDecider.Normalize(typed));
 
         _prev = null;
         _last = boundaryVk == NativeMethods.VK_SPACE
@@ -716,7 +718,7 @@ public sealed class AutoFixEngine : IDisposable
             return false;
 
         Interlocked.Increment(ref _fixCount);
-        LastFixText = $"{shown} → {inserted}";
+        LastChange = new Change(shown, inserted, WordDecider.Normalize(core));
         LastDecision = $"{core} → {fix}: SPELL";
         LastWord = new WordInfo(core, fix, true, "spell");
         _lastInserted = inserted;
@@ -763,7 +765,7 @@ public sealed class AutoFixEngine : IDisposable
         LastDecision = $"undo: {f.Inserted} → {f.Removed}";
         LastWord = new WordInfo(f.Inserted, f.Removed, false, "undo");
         Interlocked.Increment(ref _undoCount);
-        LastFixText = $"скасовано: {f.Inserted} → {f.Removed}";
+        LastChange = new Change(f.Inserted, f.Removed, null, Undone: true);
 
         if (AppSettings.Current.AutoFixLearnFromUndo && UserWords.AddNever(f.LearnKey))
             Undone?.Invoke(f.LearnKey);
@@ -846,7 +848,7 @@ public sealed class AutoFixEngine : IDisposable
 
         LastDecision = $"hotkey: {typed} → {alt}";
         LastWord = new WordInfo(typed, alt, true, "hotkey");
-        LastFixText = $"{typed} → {alt}";
+        LastChange = new Change(typed, alt, null);
         if (learn) UserWords.LearnFromHotkey(typed, alt);
         RaiseStateChanged();
         return true;

@@ -28,13 +28,14 @@ public partial class MainWindow : Window
     private DispatcherTimer? _statusTimer, _contactStatusTimer, _excludeStatusTimer, _scrollExcludeTimer, _adminTimer;
     private readonly Dictionary<RadioButton, FrameworkElement> _pages;
 
-    private static readonly SolidColorBrush Lime = new(Color.FromRgb(0xF0, 0xFC, 0x7E));
-    private static readonly SolidColorBrush Orange = new(Color.FromRgb(0xEF, 0x58, 0x3D));
-    private static readonly SolidColorBrush Muted = new(Color.FromRgb(0x94, 0xAD, 0xA3));
-    private static readonly SolidColorBrush Faint = new(Color.FromRgb(0x5E, 0x7D, 0x71));
-    private static readonly SolidColorBrush TextWhite = new(Color.FromRgb(0xF7, 0xF7, 0xF7));
-    private static readonly SolidColorBrush ChipBg = new(Color.FromRgb(0x0B, 0x2A, 0x20));
-    private static readonly SolidColorBrush ChipLine = new(Color.FromRgb(0x2E, 0x5E, 0x4C));
+    // Same values as the resources in MainWindow.xaml.
+    private static readonly SolidColorBrush Good = new(Color.FromRgb(0x93, 0xEC, 0xF6));
+    private static readonly SolidColorBrush Accent = new(Color.FromRgb(0xFF, 0xAB, 0x45));
+    private static readonly SolidColorBrush Typed = new(Color.FromRgb(0xFF, 0xC2, 0x7A));
+    private static readonly SolidColorBrush Warn = new(Color.FromRgb(0xFF, 0xB0, 0xA3));
+    private static readonly SolidColorBrush Muted = new(Color.FromRgb(0xD5, 0xD6, 0xE6));
+    private static readonly SolidColorBrush Faint = new(Color.FromRgb(0xB9, 0xBB, 0xD1));
+    private static readonly SolidColorBrush TextWhite = new(Color.FromRgb(0xF3, 0xF3, 0xFA));
 
     public MainWindow()
     {
@@ -64,10 +65,8 @@ public partial class MainWindow : Window
         AddressBarCheck.IsChecked = App.Enforcer.AddressBarEnabled;
 
         RefreshUndoHint();
-        CapitalizeCheck.IsChecked = AppSettings.Current.AutoCapitalize;
-        SpellCheck.IsChecked = AppSettings.Current.SpellCheckEnabled;
+        SyncOptionToggles();
         RefreshSpellStatus();
-        LearnCheck.IsChecked = AppSettings.Current.AutoFixLearnFromUndo && AppSettings.Current.AutoFixLearnFromHotkey;
         (AppSettings.Current.AutoFixSensitivity switch { 0 => SensCareful, 2 => SensBold, _ => SensNormal }).IsChecked = true;
         SyncAutoFixToggles();
         App.AutoFix.StateChanged += () =>
@@ -105,7 +104,7 @@ public partial class MainWindow : Window
         _loading = false;
     }
 
-    // ---- Window chrome: brand-green title bar on Windows 11 ----
+    // ---- Window chrome: our own title strip ----
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -118,15 +117,22 @@ public partial class MainWindow : Window
             var hwnd = new WindowInteropHelper(this).Handle;
             int dark = 1;
             DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));        // immersive dark mode
-            int caption = 0x00171F07;                                      // COLORREF of #071F17 (0x00BBGGRR)
-            DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));     // caption colour (Win11)
-            int text = 0x00F7F7F7;
-            DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));        // caption text colour
-            int border = 0x003B4A1F;                                       // #1F4A3B as BGR
-            DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));      // border colour
+            int border = 0x0032201B;                                       // #1B2032 as 0x00BBGGRR
+            DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));      // border colour (Win11)
         }
         catch { /* older Windows: default chrome */ }
     }
+
+    /// <summary>A maximized window with a custom title strip hangs over the screen
+    /// edges by the resize border; pull the content back in.</summary>
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        Root.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Close_Click(object sender, RoutedEventArgs e) => Close(); // hides to the tray
 
     private static ImageSource ToImageSource(System.Drawing.Icon icon) =>
         Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
@@ -176,6 +182,7 @@ public partial class MainWindow : Window
         {
             "apps" => NavApps,
             "dict" => NavDict,
+            "layout" => NavLayout,
             _ => NavOverview,
         };
         target.IsChecked = true;
@@ -201,28 +208,35 @@ public partial class MainWindow : Window
     {
         var fx = App.AutoFix;
         bool on = fx.Enabled;
-        OvHeadline.Text = on ? "Розкладка під контролем." : "Автовиправлення на паузі.";
+        OvHeadline.Text = on ? "Розкладка під контролем" : "Автовиправлення на паузі";
         OvSub.Text = on
-            ? "Пишіть як звикли — промахи розкладки виправляються на пробілі."
-            : "Увімкніть перемикач, щоб слова, набрані не в тій розкладці, знову виправлялися.";
-        OvAutoState.Text = on ? "Увімк." : "Пауза";
-        OvAutoState.Foreground = on ? TextWhite : Orange;
+            ? "Пишіть як звикли, промахи виправляються на пробілі."
+            : "Увімкніть перемикач зліва внизу, щоб слова знову виправлялися.";
+
+        var last = fx.LastChange;
+        OvLastEmpty.Visibility = last is null ? Visibility.Visible : Visibility.Collapsed;
+        OvLastPair.Visibility = last is null ? Visibility.Collapsed : Visibility.Visible;
+        bool learned = last?.NeverKey is { } key && AppSettings.Current.NeverConvert.Contains(key);
+        OvNever.Visibility = last?.NeverKey is null || learned ? Visibility.Collapsed : Visibility.Visible;
+        OvLastLabel.Text = learned ? "Більше не виправлятиму"
+            : last is { Undone: true } ? "Скасовано"
+            : "Останнє виправлення";
+        OvFrom.Text = last?.From ?? "";
+        OvTo.Text = last?.To ?? "";
 
         OvFixed.Text = fx.FixCount.ToString("N0");
-        OvFixedSub.Text = fx.UndoCount > 0
-            ? $"слів за цей запуск · скасовано {fx.UndoCount}"
-            : "слів за цей запуск";
-        OvLast.Text = fx.LastFixText ?? "";
-        OvLastLabel.Visibility = fx.LastFixText is null ? Visibility.Collapsed : Visibility.Visible;
-
+        OvUndone.Text = fx.UndoCount.ToString("N0");
         int uk = WordRanks.Embedded.Count("uk"), en = WordRanks.Embedded.Count("en");
-        OvDict.Text = $"{(uk + en) / 1000:N0} тис.";
-        OvDictSub.Text = $"словоформ · UA {uk / 1000:N0} тис. · EN {en / 1000:N0} тис.";
-
+        OvDict.Text = $"{(uk + en) / 1000:N0} тис. слів";
         OvExcluded.Text = AppSettings.Current.AutoFixExcludedApps.Count.ToString();
-        int never = AppSettings.Current.NeverConvert.Count, always = AppSettings.Current.AlwaysConvert.Count;
-        OvWords.Text = (never + always).ToString();
-        OvWordsSub.Text = $"не виправляти: {never} · нових слів: {always}";
+    }
+
+    private void OvNever_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.AutoFix.LastChange?.NeverKey is not { } key) return;
+        UserWords.AddNever(key);
+        RefreshWordLists();
+        RefreshOverview();
     }
 
     // ---- Auto-fix toggles (sidebar, overview card, settings page) ----
@@ -232,9 +246,8 @@ public partial class MainWindow : Window
         bool on = App.AutoFix.Enabled;
         AutoFixCheck.IsChecked = on;
         SideToggle.IsChecked = on;
-        OvToggle.IsChecked = on;
-        SideState.Text = on ? "Увімкнено" : "Пауза";
-        SideState.Foreground = on ? Muted : Orange;
+        SideState.Text = on ? "увімкнено" : "на паузі";
+        SideState.Foreground = on ? Accent : Muted;
     }
 
     private void SetAutoFix(bool on)
@@ -246,14 +259,25 @@ public partial class MainWindow : Window
 
     private void AutoFixCheck_Click(object sender, RoutedEventArgs e) => SetAutoFix(AutoFixCheck.IsChecked == true);
     private void SideToggle_Click(object sender, RoutedEventArgs e) => SetAutoFix(SideToggle.IsChecked == true);
-    private void OvToggle_Click(object sender, RoutedEventArgs e) => SetAutoFix(OvToggle.IsChecked == true);
+
+    /// <summary>The same three options live on the overview and on the auto-fix page.</summary>
+    private void SyncOptionToggles()
+    {
+        var s = AppSettings.Current;
+        CapitalizeCheck.IsChecked = OvCapitalize.IsChecked = s.AutoCapitalize;
+        SpellCheck.IsChecked = OvSpell.IsChecked = s.SpellCheckEnabled;
+        LearnCheck.IsChecked = OvLearn.IsChecked = s.AutoFixLearnFromUndo && s.AutoFixLearnFromHotkey;
+    }
+
+    private static bool IsOn(object sender) => (sender as System.Windows.Controls.CheckBox)?.IsChecked == true;
 
     private void SpellCheck_Click(object sender, RoutedEventArgs e)
     {
-        bool on = SpellCheck.IsChecked == true;
+        bool on = IsOn(sender);
         AppSettings.Current.SpellCheckEnabled = on;
         AppSettings.Save();
         if (on) App.AutoFix.RequestSpellWarmup();
+        SyncOptionToggles();
         RefreshSpellStatus();
     }
 
@@ -269,9 +293,9 @@ public partial class MainWindow : Window
         }
         catch { uk = en = false; }
 
-        string Mark(bool ok) => ok ? "доступна" : "не встановлена";
-        SpellStatus.Text = $"Перевірка правопису Windows — українська: {Mark(uk)} · англійська: {Mark(en)}";
-        SpellStatus.Foreground = uk && en ? Lime : Orange;
+        string Mark(bool ok) => ok ? "є" : "не встановлена";
+        SpellStatus.Text = $"Правопис Windows: українська {Mark(uk)}, англійська {Mark(en)}";
+        SpellStatus.Foreground = uk && en ? Good : Warn;
         SpellHelp.Visibility = uk && en ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -280,24 +304,23 @@ public partial class MainWindow : Window
 
     private void CapitalizeCheck_Click(object sender, RoutedEventArgs e)
     {
-        AppSettings.Current.AutoCapitalize = CapitalizeCheck.IsChecked == true;
+        AppSettings.Current.AutoCapitalize = IsOn(sender);
         AppSettings.Save();
+        SyncOptionToggles();
     }
 
     private void RefreshUndoHint()
     {
-        string hk = App.Hotkey.DisplayString;
-        UndoHotkeyText.Text = hk;
-        UndoHintText.Text = $"Натисніть {hk} одразу після автоматичної заміни, поки не почали наступне слово, — " +
-                            "повернеться набране. Backspace просто стирає символ: закінчення чи пробіл можна правити спокійно.";
+        UndoHotkeyText.Text = OvHotkey.Text = App.Hotkey.DisplayString;
     }
 
     private void LearnCheck_Click(object sender, RoutedEventArgs e)
     {
-        bool on = LearnCheck.IsChecked == true;
+        bool on = IsOn(sender);
         AppSettings.Current.AutoFixLearnFromUndo = on;
         AppSettings.Current.AutoFixLearnFromHotkey = on;
         AppSettings.Save();
+        SyncOptionToggles();
     }
 
     private void Sens_Checked(object sender, RoutedEventArgs e)
@@ -381,7 +404,7 @@ public partial class MainWindow : Window
             GibberishText.Text = g.Wrong
                 ? $"Схоже на помилку розкладки · {(int)(g.Confidence * 100)}%"
                 : "Схоже на навмисний текст";
-            GibberishText.Foreground = g.Wrong ? Lime : Faint;
+            GibberishText.Foreground = g.Wrong ? Good : Faint;
         }
         else
         {
@@ -391,14 +414,13 @@ public partial class MainWindow : Window
             ReplaceButton.IsEnabled = false;
         }
 
-        if (App.Enforcer.LastAction is { } a) AutoLangStatus.Text = a;
     }
 
     private void ShowLastWord(AutoFixEngine.WordInfo? w)
     {
         if (w is null)
         {
-            DiagWord.Text = "—";
+            DiagWord.Text = "Ще нічого";
             DiagVerdict.Text = "Наберіть будь-яке слово й натисніть пробіл.";
             DiagVerdict.Foreground = Muted;
             DiagReason.Text = "";
@@ -410,51 +432,51 @@ public partial class MainWindow : Window
                 DiagWord.Text = w.Typed;
                 DiagVerdict.Text = "Не перевіряється";
                 DiagVerdict.Foreground = Muted;
-                DiagReason.Text = "Ця програма у виключеннях (сторінка «Програми»).";
+                DiagReason.Text = "Ця програма у виключеннях (сторінка \"Програми\").";
                 return;
             case "spell":
                 DiagWord.Text = $"{w.Typed} → {w.Alt}";
-                DiagVerdict.Text = $"Виправлено описку: «{w.Alt}»";
-                DiagVerdict.Foreground = Lime;
+                DiagVerdict.Text = $"Виправлено описку: \"{w.Alt}\"";
+                DiagVerdict.Foreground = Good;
                 DiagReason.Text = "Перевірка правопису Windows: слово відрізнялося від правильного на одну літеру.";
                 return;
             case "elevated":
                 DiagWord.Text = w.Typed;
                 DiagVerdict.Text = "Не виправляється: програму запущено від адміністратора";
-                DiagVerdict.Foreground = Orange;
+                DiagVerdict.Foreground = Warn;
                 DiagReason.Text = "Windows не дозволяє звичайній програмі вводити текст у вікна адміністратора. "
                                 + "Запустіть цю програму без прав адміністратора або Bison Switcher від адміністратора.";
                 return;
             case "undo":
                 DiagWord.Text = $"{w.Typed} → {w.Alt}";
                 DiagVerdict.Text = "Скасовано вами (хоткей)";
-                DiagVerdict.Foreground = Orange;
-                DiagReason.Text = "Слово додано в «Не виправляти», якщо ввімкнено навчання.";
+                DiagVerdict.Foreground = Warn;
+                DiagReason.Text = "Слово додано в \"Не виправляти\", якщо ввімкнено навчання.";
                 return;
         }
         DiagWord.Text = $"{w.Typed} → {w.Alt}";
-        DiagVerdict.Text = w.Fixed ? $"Виправлено на «{w.Alt}»" : $"Залишено як є: «{w.Typed}»";
-        DiagVerdict.Foreground = w.Fixed ? Lime : TextWhite;
+        DiagVerdict.Text = w.Fixed ? $"Виправлено на \"{w.Alt}\"" : $"Залишено як є: \"{w.Typed}\"";
+        DiagVerdict.Foreground = w.Fixed ? Good : TextWhite;
         DiagReason.Text = ReasonText(w.Reason, w.Fixed);
     }
 
     private static string ReasonText(string reason, bool fixedIt) => reason switch
     {
         "dict" => "Набране не є словом, а варіант в іншій розкладці є у словнику.",
-        "dict-more-common" => "Обидва варіанти — короткі слова, але варіант в іншій мові набагато вживаніший.",
-        "dict-rare-typed" => "Набране — рідкісне сполучення, а варіант в іншій розкладці — поширене слово.",
-        "always-list" => "Слово є у вашому списку «Навчити нових слів».",
-        "junk-in-typed" => "Посеред набраного є розділові знаки — так не пишуть жодне слово.",
+        "dict-more-common" => "Обидва варіанти короткі, але варіант в іншій мові набагато вживаніший.",
+        "dict-rare-typed" => "Набране трапляється рідко, а варіант в іншій розкладці поширений.",
+        "always-list" => "Слово є у вашому списку \"Навчити нових слів\".",
+        "junk-in-typed" => "Посеред набраного є розділові знаки, так не пишуть жодне слово.",
         "detector" => fixedIt
             ? "Слова немає у словнику, але воно схоже на слово іншої мови."
             : "Слова немає у словнику, і воно не схоже на помилку розкладки.",
-        "never-list" => "Слово є у вашому списку «Не виправляти».",
-        "typed-is-word" => "Набране — справжнє слово, тому програма його не чіпає.",
-        "both-words" => "Слово існує в обох мовах — програма не вгадує, що ви мали на увазі.",
+        "never-list" => "Слово є у вашому списку \"Не виправляти\".",
+        "typed-is-word" => "Набране і є справжнім словом, тому програма його не чіпає.",
+        "both-words" => "Слово існує в обох мовах, програма не вгадує, що ви мали на увазі.",
         "typed-looks-native" => "Набране схоже на справжнє слово, хоч його й немає у словнику.",
         "short" or "short-unknown" => "Закоротке слово, щоб упевнено визначити мову.",
-        "abbreviation" => "Усі літери великі — схоже на абревіатуру.",
-        "mixed-case" => "Велика літера посеред слова — схоже на назву (як iPhone).",
+        "abbreviation" => "Усі літери великі, схоже на абревіатуру.",
+        "mixed-case" => "Велика літера посеред слова, схоже на назву (як iPhone).",
         "no-model" => "Для цієї мови немає словника.",
         "junk-but-target-weak" or "alt-not-word" or "alt-leading" or "no-letters" or "length"
             => "Варіант в іншій розкладці не схожий на слово.",
@@ -463,7 +485,7 @@ public partial class MainWindow : Window
 
     private static string FieldKind(string guess) => guess switch
     {
-        "Password" => "Поле пароля — автовиправлення вимкнене",
+        "Password" => "Поле пароля, автовиправлення вимкнене",
         FocusedField.AddressBarKind => "Адресний рядок браузера",
         "Search" => "Поле пошуку",
         "Email" => "Поле email",
@@ -481,8 +503,8 @@ public partial class MainWindow : Window
     {
         if (_suggestion is not { } s) return;
         bool ok = FocusInspector.TrySetFocusedValue(s.FullReplacement);
-        ReplaceResult.Text = ok ? "Замінено ✓" : "Поле лише для читання — скористайтеся хоткеєм.";
-        ReplaceResult.Foreground = ok ? Lime : Orange;
+        ReplaceResult.Text = ok ? "Замінено ✓" : "Поле лише для читання, скористайтеся хоткеєм.";
+        ReplaceResult.Foreground = ok ? Good : Warn;
     }
 
     // ---- Hotkey ----
@@ -490,7 +512,7 @@ public partial class MainWindow : Window
     private void RecordButton_Click(object sender, RoutedEventArgs e)
     {
         _recording = !_recording;
-        RecordButton.Content = _recording ? "Натисніть комбінацію… (Esc — скасувати)" : "Змінити…";
+        RecordButton.Content = _recording ? "Натисніть клавіші… (Esc скасує)" : "Змінити";
         HotkeyText.Text = _recording ? "…" : App.Hotkey.DisplayString;
     }
 
@@ -521,7 +543,7 @@ public partial class MainWindow : Window
 
     private void RefreshHotkeyStatus()
     {
-        HotkeyText.Text = App.Hotkey.DisplayString;
+        HotkeyText.Text = OvHotkey.Text = App.Hotkey.DisplayString;
         HotkeyStatus.Visibility = App.Hotkey.IsRegistered ? Visibility.Collapsed : Visibility.Visible;
         HotkeyStatus.Text = $"{App.Hotkey.DisplayString} зараз зайнята іншою програмою (наприклад, dotSwitcher). " +
                             "Закрийте її, і BS підхопить клавішу сам за кілька секунд.";
@@ -530,7 +552,7 @@ public partial class MainWindow : Window
     private void StopRecording()
     {
         _recording = false;
-        RecordButton.Content = "Змінити…";
+        RecordButton.Content = "Змінити";
         RefreshHotkeyStatus();
         RefreshUndoHint();
     }
@@ -548,13 +570,13 @@ public partial class MainWindow : Window
         {
             var r = await App.CheckForUpdatesAsync(notify: false);
             if (r is null)
-                ShowUpdateStatus("Не вдалося зв'язатися з GitHub. Перевірте інтернет і спробуйте ще раз.", Orange);
+                ShowUpdateStatus("Не вдалося зв'язатися з GitHub. Перевірте інтернет і спробуйте ще раз.", Warn);
             else if (UpdateService.IsNewer(r) && r.SetupUrl is null)
-                ShowUpdateStatus($"Версія {r.Version.ToString(3)} ще збирається на GitHub. Спробуйте за кілька хвилин.", Orange);
+                ShowUpdateStatus($"Версія {r.Version.ToString(3)} ще збирається на GitHub. Спробуйте за кілька хвилин.", Warn);
             else if (UpdateService.IsNewer(r))
                 ShowUpdateAvailable(r);
             else
-                ShowUpdateStatus($"У вас остання версія BS ({UpdateService.Current.ToString(3)}).", Lime);
+                ShowUpdateStatus($"У вас остання версія BS ({UpdateService.Current.ToString(3)}).", Good);
         }
         finally
         {
@@ -573,7 +595,7 @@ public partial class MainWindow : Window
     private void ShowUpdateAvailable(ReleaseInfo r)
     {
         _release = r;
-        ShowUpdateStatus($"Доступна свіжа версія BS — {r.Version.ToString(3)}.", Lime);
+        ShowUpdateStatus($"Є нова версія BS: {r.Version.ToString(3)}.", Good);
         UpdateActions.Visibility = Visibility.Visible;
         InstallUpdateButton.IsEnabled = r.SetupUrl != null;
     }
@@ -592,13 +614,13 @@ public partial class MainWindow : Window
         if (error is null)
         {
             InstallUpdateButton.Content = "Встановлюю…";
-            ShowUpdateStatus("Інсталятор запущено: програма закриється й відкриється вже оновленою.", Lime);
+            ShowUpdateStatus("Інсталятор запущено: програма закриється й відкриється вже оновленою.", Good);
         }
         else
         {
-            InstallUpdateButton.Content = "Скачати та встановити";
+            InstallUpdateButton.Content = "Завантажити і встановити";
             InstallUpdateButton.IsEnabled = true;
-            ShowUpdateStatus(error, Orange);
+            ShowUpdateStatus(error, Warn);
         }
     }
 
@@ -634,6 +656,9 @@ public partial class MainWindow : Window
 
     private void Quit_Click(object sender, RoutedEventArgs e)
         => System.Windows.Application.Current.Shutdown();
+
+    private void Feedback_Click(object sender, RoutedEventArgs e)
+        => UpdateService.OpenUrl("https://github.com/iEuegene/Bison-Switcher/issues/new");
 
     private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
     {
@@ -709,7 +734,7 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(subtitle))
             text.Children.Add(new TextBlock
             {
-                Text = subtitle, FontSize = 11, Foreground = Faint, TextTrimming = TextTrimming.CharacterEllipsis
+                Text = subtitle, FontSize = 13, Foreground = Faint, TextTrimming = TextTrimming.CharacterEllipsis
             });
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
@@ -727,11 +752,9 @@ public partial class MainWindow : Window
 
         return new Border
         {
-            Background = ChipBg,
-            BorderBrush = ChipLine,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(12, 8, 6, 8),
+            Style = (Style)FindResource("Well"),
+            MinHeight = 48,
+            Padding = new Thickness(16, 4, 6, 4),
             Margin = new Thickness(0, 0, 0, 8),
             Child = grid,
         };
@@ -780,7 +803,7 @@ public partial class MainWindow : Window
         var appName = App.AppEnforcer.LastExternalAppName;
         if (exePath == null || appName == null)
         {
-            Flash(AddAppStatus, ref _statusTimer, "Спершу перейдіть у потрібну програму, потім натисніть «Додати».");
+            Flash(AddAppStatus, ref _statusTimer, "Спершу перейдіть у потрібну програму, потім натисніть \"Додати\".");
             return;
         }
         if (AppSettings.Current.AppLanguageRules.Any(r =>
@@ -827,7 +850,7 @@ public partial class MainWindow : Window
     private void UpdateAddButtonLabel()
     {
         AddAppButton.Content = App.AppEnforcer.LastExternalAppName is { } n
-            ? $"+ Додати «{n}»"
+            ? $"+ Додати \"{n}\""
             : "+ Додати поточну програму";
     }
 
@@ -842,7 +865,7 @@ public partial class MainWindow : Window
         var contact = App.ContactEnforcer.LastContactName;
         if (app == null || string.IsNullOrEmpty(contact))
         {
-            Flash(AddContactStatus, ref _contactStatusTimer, "Спершу відкрийте чат у Teams, потім натисніть «Додати».");
+            Flash(AddContactStatus, ref _contactStatusTimer, "Спершу відкрийте чат у Teams, потім натисніть \"Додати\".");
             return;
         }
         if (AppSettings.Current.ContactLanguageRules.Any(r => r.App == app.Value && r.ContactName == contact))
@@ -888,7 +911,7 @@ public partial class MainWindow : Window
     private void UpdateAddContactButtonLabel()
     {
         AddContactButton.Content = App.ContactEnforcer.LastContactName is { } n
-            ? $"+ Додати «{n}»"
+            ? $"+ Додати \"{n}\""
             : "+ Додати поточний чат Teams";
     }
 
@@ -897,7 +920,7 @@ public partial class MainWindow : Window
     private void UpdateExcludeButtonLabel()
     {
         ExcludeAppButton.Content = App.AppEnforcer.LastExternalAppName is { } n
-            ? $"+ Виключити «{n}»"
+            ? $"+ Виключити \"{n}\""
             : "+ Виключити поточну програму";
     }
 
@@ -1044,26 +1067,26 @@ public partial class MainWindow : Window
         string app = last is { App.Length: > 0 } ? $"{last.App}: " : "";
         (string text, SolidColorBrush color) = last?.Verdict switch
         {
-            null or SmoothScroller.Verdict.None => ("Покрутіть коліщатко в будь-якій програмі — тут з'явиться, що BS зробив.", Muted),
-            SmoothScroller.Verdict.Smooth => (app + "плавно ✓", Lime),
-            SmoothScroller.Verdict.Rows => (app + $"LibreOffice Calc, рядок за рядком (спосіб {"ABC"[Math.Clamp(AppSettings.Current.CalcScrollMethod, 0, 2)]})", Lime),
+            null or SmoothScroller.Verdict.None => ("Покрутіть коліщатко в будь-якій програмі, тут з'явиться, що BS зробив.", Muted),
+            SmoothScroller.Verdict.Smooth => (app + "плавно ✓", Good),
+            SmoothScroller.Verdict.Rows => (app + $"LibreOffice Calc, рядок за рядком (спосіб {"ABC"[Math.Clamp(AppSettings.Current.CalcScrollMethod, 0, 2)]})", Good),
             SmoothScroller.Verdict.RowsOff => (app + "LibreOffice Calc, звичайна прокрутка", Muted),
-            SmoothScroller.Verdict.HighRes => ("Коліщатко з високою точністю — воно вже плавне, BS його не чіпає.", Muted),
-            SmoothScroller.Verdict.Modifier => ("Ctrl, Alt або Shift затиснуто — звичайна прокрутка.", Muted),
+            SmoothScroller.Verdict.HighRes => ("Коліщатко з високою точністю, воно вже плавне, BS його не чіпає.", Muted),
+            SmoothScroller.Verdict.Modifier => ("Ctrl, Alt або Shift затиснуто, звичайна прокрутка.", Muted),
             SmoothScroller.Verdict.Game => (app + "гра, звичайна прокрутка", Muted),
             SmoothScroller.Verdict.Coarse => (app + "програма не вміє дрібних кроків прокрутки (WPF), лишаю звичайну", Muted),
-            SmoothScroller.Verdict.Excluded => (app + "у списку «Без плавної прокрутки»", Muted),
-            SmoothScroller.Verdict.Elevated => (app + "запущено від адміністратора — Windows не дає BS прокручувати це вікно. Див. «Система» → «Працювати і в адмін-вікнах».", Orange),
+            SmoothScroller.Verdict.Excluded => (app + "у списку \"Без плавної прокрутки\"", Muted),
+            SmoothScroller.Verdict.Elevated => (app + "запущено від адміністратора, Windows не дає BS прокручувати це вікно. Див. \"Система\" → \"Працювати і в адмін-вікнах\".", Warn),
             _ => ("", Muted),
         };
-        ScrollLiveText.Text = "Остання прокрутка — " + text;
+        ScrollLiveText.Text = "Остання прокрутка: " + text;
         ScrollLiveText.Foreground = color;
     }
 
     private void UpdateScrollExcludeButtonLabel()
     {
         ScrollExcludeButton.Content = App.AppEnforcer.LastExternalAppName is { } n
-            ? $"+ Вимкнути в «{n}»"
+            ? $"+ Вимкнути в \"{n}\""
             : "+ Вимкнути в поточній програмі";
     }
 
@@ -1095,7 +1118,7 @@ public partial class MainWindow : Window
         ScrollExcludedPanel.Children.Clear();
         var list = AppSettings.Current.ScrollExcludedApps;
         if (list.Count == 0)
-            ScrollExcludedPanel.Children.Add(new TextBlock { Text = "Поки порожньо.", Foreground = Faint, FontSize = 12 });
+            ScrollExcludedPanel.Children.Add(new TextBlock { Text = "Поки порожньо.", Foreground = Faint, FontSize = 14 });
         foreach (var app in list.ToList())
         {
             ScrollExcludedPanel.Children.Add(ListRow(AppIcon(app.ExePath), app.AppName, app.ExeName, null, () =>
@@ -1121,8 +1144,8 @@ public partial class MainWindow : Window
         StartupCheck.ToolTip = task ? "BS стартує з Windows через режим адміністратора" : null;
         if (task && !Environment.IsPrivilegedProcess)
         {
-            AdminStatus.Text = "Режим увімкнено, але зараз BS працює без прав адміністратора — він їх отримає після наступного входу в Windows.";
-            AdminStatus.Foreground = Orange;
+            AdminStatus.Text = "Режим увімкнено, але зараз BS працює без прав адміністратора. Він їх отримає після наступного входу в Windows.";
+            AdminStatus.Foreground = Warn;
             AdminStatus.Visibility = Visibility.Visible;
         }
     }
@@ -1139,10 +1162,10 @@ public partial class MainWindow : Window
                 {
                     AdminCheck.IsChecked = false;
                     Flash(AdminStatus, ref _adminTimer, "Не вийшло: Windows не дала дозволу.");
-                    AdminStatus.Foreground = Orange;
+                    AdminStatus.Foreground = Warn;
                     return;
                 }
-                AdminStatus.Foreground = Lime;
+                AdminStatus.Foreground = Good;
                 Flash(AdminStatus, ref _adminTimer, "Готово. Перезапускаю BS з правами адміністратора…");
                 Dispatcher.InvokeAsync(() => App.Restart(elevated: true), DispatcherPriority.Background);
             }
@@ -1152,10 +1175,10 @@ public partial class MainWindow : Window
                 {
                     AdminCheck.IsChecked = true;
                     Flash(AdminStatus, ref _adminTimer, "Не вийшло прибрати режим: Windows не дала дозволу.");
-                    AdminStatus.Foreground = Orange;
+                    AdminStatus.Foreground = Warn;
                     return;
                 }
-                AdminStatus.Foreground = Lime;
+                AdminStatus.Foreground = Good;
                 Flash(AdminStatus, ref _adminTimer, "Режим вимкнено. Перезапускаю BS зі звичайними правами…");
                 if (Environment.IsPrivilegedProcess)
                     Dispatcher.InvokeAsync(() => App.Restart(elevated: false), DispatcherPriority.Background);
@@ -1185,7 +1208,7 @@ public partial class MainWindow : Window
 
     private void AddFromBox(System.Windows.Controls.TextBox box, bool never)
     {
-        // Several words at once: "seo, inweb, horoshop".
+        // Several words at once: "seo, serp, horoshop".
         foreach (var w in box.Text.Split(new[] { ',', ';', ' ', '\n', '\r', '\t' },
                      StringSplitOptions.RemoveEmptyEntries))
         {
@@ -1197,32 +1220,30 @@ public partial class MainWindow : Window
 
     private void RefreshWordLists()
     {
-        FillChips(NeverPanel, AppSettings.Current.NeverConvert);
-        FillChips(AlwaysPanel, AppSettings.Current.AlwaysConvert);
+        FillChips(NeverPanel, AppSettings.Current.NeverConvert, Typed);
+        FillChips(AlwaysPanel, AppSettings.Current.AlwaysConvert, Good);
     }
 
-    private void FillChips(WrapPanel panel, List<string> list)
+    private void FillChips(WrapPanel panel, List<string> list, SolidColorBrush color)
     {
         panel.Children.Clear();
         if (list.Count == 0)
         {
-            panel.Children.Add(new TextBlock { Text = "Поки порожньо.", Foreground = Faint, FontSize = 12 });
+            panel.Children.Add(new TextBlock { Text = "Поки порожньо.", Foreground = Faint, FontSize = 14 });
             return;
         }
         foreach (var word in list.ToList())
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(new TextBlock { Text = word, VerticalAlignment = VerticalAlignment.Center });
-            var del = new Button { Content = "", Style = (Style)FindResource("IconBtn"), Margin = new Thickness(4, 0, 0, 0) };
+            row.Children.Add(new TextBlock { Text = word, Foreground = color, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center });
+            var del = new Button { Content = "", Style = (Style)FindResource("IconBtn") };
             del.Click += (_, _) => { UserWords.Remove(list, word); RefreshWordLists(); };
             row.Children.Add(del);
             panel.Children.Add(new Border
             {
-                Background = ChipBg,
-                BorderBrush = ChipLine,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(12, 3, 2, 3),
+                Style = (Style)FindResource("Well"),
+                CornerRadius = new CornerRadius(13),
+                Padding = new Thickness(14, 1, 2, 1),
                 Margin = new Thickness(0, 0, 8, 8),
                 Child = row,
             });
