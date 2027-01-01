@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 
 using Kright.Native;
@@ -44,44 +45,71 @@ public static class CaretWordFixer
         return word.Length > 0;
     }
 
-    /// <summary>UI thread (clipboard needs STA). Returns false if nothing was converted.</summary>
+    private static int _busy;
+
+    /// <summary>UI thread. Returns false if nothing was converted. The work runs on
+    /// its own STA thread: clipboard calls wait for other apps.</summary>
     public static async Task<bool> FixAsync()
     {
+        // An impatient second press would take the copied line for the user's clipboard.
+        if (Interlocked.Exchange(ref _busy, 1) == 1) return true;
+        try
+        {
+            var done = new TaskCompletionSource<(string Word, string Converted)?>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var thread = new Thread(() =>
+            {
+                try { done.SetResult(Fix()); }
+                catch (Exception e) { done.TrySetException(e); }
+            }) { IsBackground = true, Name = "Bison Switcher caret word" };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+
+            if (await done.Task is not { } r) return false;
+            UserWords.LearnFromHotkey(r.Word, r.Converted);
+            return true;
+        }
+        finally { Volatile.Write(ref _busy, 0); }
+    }
+
+    private static (string, string)? Fix()
+    {
         // The hotkey's own modifiers would turn Shift+Home into Ctrl+Shift+Home.
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var sw = Stopwatch.StartNew();
         while (AnyModifierDown())
         {
-            if (sw.ElapsedMilliseconds > 1500) return false;
-            await Task.Delay(10);
+            if (sw.ElapsedMilliseconds > 1500) return null;
+            Thread.Sleep(10);
         }
 
         var saved = SaveClipboard();
-        string line;
-        try
+        uint seq = NativeMethods.GetClipboardSequenceNumber();
+
+        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
+        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_C, false, (ushort)NativeMethods.VK_CONTROL);
+
+        // The target app copies asynchronously; wait for its text.
+        string? line = null;
+        sw.Restart();
+        while (line is null && sw.ElapsedMilliseconds < 500)
         {
-            Try(System.Windows.Clipboard.Clear);
-            uint seq = NativeMethods.GetClipboardSequenceNumber();
-
-            KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
-            KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_C, false, (ushort)NativeMethods.VK_CONTROL);
-
-            // The target app copies asynchronously; wait for the clipboard to change.
-            sw.Restart();
-            while (NativeMethods.GetClipboardSequenceNumber() == seq && sw.ElapsedMilliseconds < 500)
-                await Task.Delay(10);
-            await Task.Delay(15);
-
-            line = TryGet(() => System.Windows.Clipboard.ContainsText() ? System.Windows.Clipboard.GetText() : null) ?? "";
+            Thread.Sleep(5);
+            if (NativeMethods.GetClipboardSequenceNumber() != seq) line = ReadClipboardText();
         }
+
+        // The line is selected on screen right now, and any key typed over it would
+        // wipe it. So finish with the text first; the clipboard, which may be held
+        // by another app for seconds, is put back after that.
+        try { return Replace(line ?? ""); }
         finally
         {
-            RestoreClipboard(saved);
+            if (NativeMethods.GetClipboardSequenceNumber() != seq) RestoreClipboard(saved);
         }
+    }
 
-        // Nothing copied: either the caret is at the line start (no selection
-        // was made) or the app ignores Ctrl+C. Leave the caret alone.
-        if (line.Length == 0) return false;
-
+    /// <summary>Drops the selection and retypes the last word of the line.</summary>
+    private static (string, string)? Replace(string line)
+    {
         // Shift+Home selects one line, but some apps copy it with a line break.
         int nl = line.LastIndexOfAny(new[] { '\r', '\n' });
         if (nl >= 0) line = line[(nl + 1)..];
@@ -90,13 +118,12 @@ public static class CaretWordFixer
             LayoutConverter.ConvertWord(word) is not { IsMeaningful: true } s)
         {
             KeystrokeReplacer.CollapseAndReplace(0, ""); // just drop the selection
-            return false;
+            return null;
         }
 
         KeystrokeReplacer.CollapseAndReplace(word.Length + trailing.Length, s.Converted + trailing);
         if (s.ToHkl != IntPtr.Zero) LanguageManager.Switch(s.ToHkl);
-        UserWords.LearnFromHotkey(word, s.Converted);
-        return true;
+        return (word, s.Converted);
     }
 
     private static bool AnyModifierDown()
@@ -106,19 +133,48 @@ public static class CaretWordFixer
                || D(NativeMethods.VK_LWIN) || D(NativeMethods.VK_RWIN);
     }
 
+    /// <summary>Plain Win32 read: WPF's Clipboard sleeps 100 ms per retry when the
+    /// clipboard is busy. Null if it is locked or has no text yet.</summary>
+    private static string? ReadClipboardText()
+    {
+        const uint CF_UNICODETEXT = 13;
+        if (!NativeMethods.OpenClipboard(IntPtr.Zero)) return null;
+        try
+        {
+            var h = NativeMethods.GetClipboardData(CF_UNICODETEXT);
+            if (h == IntPtr.Zero) return null;
+            var p = NativeMethods.GlobalLock(h);
+            if (p == IntPtr.Zero) return null;
+            try { return System.Runtime.InteropServices.Marshal.PtrToStringUni(p); }
+            finally { NativeMethods.GlobalUnlock(h); }
+        }
+        finally { NativeMethods.CloseClipboard(); }
+    }
+
     // ---- clipboard backup: every format the current content offers ----
+
+    /// <summary>Office apps render each format on request, a big table takes seconds.
+    /// Past this budget the remaining formats are dropped; plain text goes first.</summary>
+    private const int SaveBudgetMs = 700;
 
     private static System.Windows.DataObject? SaveClipboard()
     {
+        var sw = Stopwatch.StartNew();
         var src = TryGet(System.Windows.Clipboard.GetDataObject);
         if (src is null) return null;
         var copy = new System.Windows.DataObject();
         bool any = false;
-        foreach (var f in TryGet(() => src.GetFormats(false)) ?? Array.Empty<string>())
+        var formats = TryGet(() => src.GetFormats(false)) ?? Array.Empty<string>();
+        foreach (var f in formats.OrderBy(f => f == System.Windows.DataFormats.UnicodeText ? 0 : 1))
         {
-            var d = TryGet(() => src.GetData(f, false));
-            if (d is null) continue;
-            try { copy.SetData(f, d, false); any = true; } catch { }
+            if (any && sw.ElapsedMilliseconds > SaveBudgetMs) break;
+            try
+            {
+                if (src.GetData(f, false) is not { } d) continue;
+                copy.SetData(f, d, false);
+                any = true;
+            }
+            catch { }
         }
         return any ? copy : null;
     }
@@ -129,20 +185,16 @@ public static class CaretWordFixer
         else Try(() => System.Windows.Clipboard.SetDataObject(saved, true));
     }
 
-    // The clipboard is briefly locked by whoever writes to it: retry a few times.
+    // WPF itself retries a locked clipboard for about a second per call.
     private static T? TryGet<T>(Func<T?> f) where T : class
     {
-        for (int i = 0; i < 5; i++)
-        {
-            try { return f(); }
-            catch { Thread.Sleep(20); }
-        }
-        return null;
+        try { return f(); }
+        catch { return null; }
     }
 
     private static void Try(Action a)
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 3; i++)
         {
             try { a(); return; }
             catch { Thread.Sleep(20); }

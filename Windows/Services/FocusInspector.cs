@@ -43,7 +43,18 @@ public record FocusedField(
 /// Windows analogue of macOS Accessibility / AXUIElement).</summary>
 public static class FocusInspector
 {
-    public static FocusedField? Focused()
+    /// <summary>For the background polls. UI Automation waits for the focused app, and
+    /// a busy app can take seconds; on the UI thread that froze the hotkey as well.
+    /// So: a pool thread, and no field text (slow in long documents, not needed).
+    /// Null if nothing was read or the user has switched windows meanwhile.</summary>
+    public static async Task<FocusedField?> PollAsync()
+    {
+        var hwnd = Kright.Native.NativeMethods.GetForegroundWindow();
+        var field = await Task.Run(() => Focused(readValue: false));
+        return Kright.Native.NativeMethods.GetForegroundWindow() == hwnd ? field : null;
+    }
+
+    public static FocusedField? Focused(bool readValue = true)
     {
         try
         {
@@ -53,7 +64,7 @@ public static class FocusInspector
             string value = "";
             try
             {
-                if (el.TryGetCurrentPattern(ValuePattern.Pattern, out var p))
+                if (readValue && el.TryGetCurrentPattern(ValuePattern.Pattern, out var p))
                     value = ((ValuePattern)p).Current.Value ?? "";
             }
             catch { }

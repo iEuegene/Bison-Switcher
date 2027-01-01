@@ -47,6 +47,8 @@ public sealed class AutoFixEngine : IDisposable
     private readonly object _gate = new();
     private readonly List<Stroke> _word = new();
     private bool _dirty;        // word didn't start cleanly (mid-text edit, digits…)
+    private bool _fragment;     // ...and it continues text we never saw: the hotkey can't use the buffer
+    private long _movedAt = long.MinValue / 2; // last click / window switch / shortcut (TickCount64)
     private bool _shift;
     private bool _caps, _capsDown;
     private PrevWord? _prev;    // previous short word, for "z ghbdsn" → "я привіт"
@@ -216,10 +218,29 @@ public sealed class AutoFixEngine : IDisposable
     {
         lock (_gate)
         {
+            _movedAt = Environment.TickCount64;
             if (_word.Count > 0) MarkDirtyLocked();
             else ResetLocked();
         }
     }
+
+    /// <summary>The poll noticed another focused field. It runs every 400 ms, so after
+    /// a click the news arrives when the user may already be typing in that field:
+    /// the word belongs to the new field and must survive.</summary>
+    public void FieldChanged()
+    {
+        lock (_gate)
+        {
+            if (Environment.TickCount64 - _movedAt < FieldChangeGraceMs)
+            {
+                if (_word.Count == 0 && _typed is null) ResetLocked();
+                return;
+            }
+        }
+        FocusMoved();
+    }
+
+    private const int FieldChangeGraceMs = 1500;
 
     /// <summary>Rebuild the word-list snapshot. Call on the UI thread after the
     /// lists or exclusions change.</summary>
@@ -239,7 +260,7 @@ public sealed class AutoFixEngine : IDisposable
     private void ResetLocked()
     {
         _word.Clear();
-        _dirty = false;
+        _dirty = _fragment = false;
         _prev = null;
         _last = null;
         _capPending = false;
@@ -248,10 +269,13 @@ public sealed class AutoFixEngine : IDisposable
         _manual = false;
     }
 
-    private void MarkDirtyLocked()
+    /// <param name="fragment">What is typed next may continue existing text, so the
+    /// hotkey has to read the word from the field instead of the buffer.</param>
+    private void MarkDirtyLocked(bool fragment = true)
     {
         _word.Clear();
         _dirty = true;
+        _fragment = fragment;
         _prev = null;
         _last = null;
         _capPending = false;
@@ -353,7 +377,7 @@ public sealed class AutoFixEngine : IDisposable
         // track: drop the word and wait for the next clean boundary.
         if (msg == NativeMethods.WM_SYSKEYDOWN || ModifierHeld())
         {
-            MarkDirtyLocked();
+            OnShortcut(vk, WinHeld());
             return false;
         }
 
@@ -369,9 +393,21 @@ public sealed class AutoFixEngine : IDisposable
                 _word.RemoveAt(_word.Count - 1);
                 if (_word.Count == 0) _manual = false;
             }
+            else if (_typed is { Trailing: 1 } w)
+            {
+                // The only space after the last word is gone: the caret is at its end
+                // again. The word is back in hand for the hotkey; auto-fix already had
+                // its say about it, so it stays out (_manual).
+                _word.AddRange(w.Keys);
+                _manual = true;
+                _manualHkl = w.Hkl;
+                _typed = null;
+                _prev = null;
+            }
             else
             {
                 _dirty = true; _prev = null; // backspacing into older text
+                _fragment = _typed is null;
                 // Deleting one of the spaces after the last word keeps it reachable.
                 _typed = _typed is { Trailing: > 1 } t ? t with { Trailing = t.Trailing - 1 } : null;
             }
@@ -393,15 +429,28 @@ public sealed class AutoFixEngine : IDisposable
             _capPending = false;
             _lastChar = ch;
             if (_word.Count < 48) _word.Add(new Stroke((uint)vk, _shift, _caps));
-            else _dirty = true;
+            else _dirty = _fragment = true;
+            return false;
+        }
+
+        // Digit row: digits, and "!" "?" "(" quotes with Shift. Auto-fix skips such a
+        // word, but the hotkey still has its exact keystrokes ("ghbdsn!" → "привіт!").
+        if (vk is >= 0x30 and <= 0x39)
+        {
+            _typed = null;
+            _prev = null;
+            _capPending = false;
+            _dirty = true;
+            _lastChar = ch;
+            if (_word.Count < 48) _word.Add(new Stroke((uint)vk, _shift, _caps));
+            else _fragment = true;
             return false;
         }
 
         if (vk == NativeMethods.VK_ESCAPE) { ResetLocked(); return false; }
 
-        // Digits, arrows, Home/End, Delete, numpad, F-keys…: the word is no longer
-        // a clean run of letters typed at the caret. Keep the character itself:
-        // "!" and "?" live on the digit row in both layouts.
+        // Arrows, Home/End, Delete, numpad, F-keys…: the word is no longer a clean
+        // run of letters typed at the caret.
         MarkDirtyLocked();
         _lastChar = ch;
         return false;
@@ -419,6 +468,22 @@ public sealed class AutoFixEngine : IDisposable
                   | (D(NativeMethods.VK_LWIN) || D(NativeMethods.VK_RWIN) ? NativeMethods.MOD_WIN : 0);
         return held == (s.HotkeyModifiers & ~NativeMethods.MOD_NOREPEAT);
     }
+
+    /// <summary>A Ctrl/Alt/Win shortcut. Win+Space only switches the layout. Most
+    /// others leave the caret at a word start or after pasted text, so the word typed
+    /// next is still whole for the hotkey; caret keys and a word cut in half are not.</summary>
+    internal void OnShortcut(int vk, bool win)
+    {
+        if (win && vk == NativeMethods.VK_SPACE && _word.Count == 0) return;
+        _movedAt = Environment.TickCount64;
+        bool movesCaret = vk is NativeMethods.VK_BACK or (>= 0x21 and <= 0x28) or NativeMethods.VK_DELETE
+                          or 0x59 or 0x5A; // Ctrl+Y / Ctrl+Z put back text we never saw
+        MarkDirtyLocked(fragment: movesCaret || _fragment || _word.Count > 0);
+    }
+
+    private static bool WinHeld() =>
+        (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LWIN) & 0x8000) != 0 ||
+        (NativeMethods.GetAsyncKeyState(NativeMethods.VK_RWIN) & 0x8000) != 0;
 
     private static bool ModifierHeld() =>
         (NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) & 0x8000) != 0 ||
@@ -478,6 +543,8 @@ public sealed class AutoFixEngine : IDisposable
 
     private bool OnBoundary(ushort boundaryVk)
     {
+        if (boundaryVk != NativeMethods.VK_SPACE) _movedAt = Environment.TickCount64;
+
         // More spaces after a finished word: the hotkey can still reach back to it.
         if (boundaryVk == NativeMethods.VK_SPACE && _word.Count == 0 && _typed is { } t0)
             _typed = t0 with { Trailing = t0.Trailing + 1 };
@@ -528,7 +595,7 @@ public sealed class AutoFixEngine : IDisposable
         if (boundaryVk != NativeMethods.VK_SPACE) _typed = null;
         else if (_word.Count > 0)
         {
-            if (_dirty) _typed = null;
+            if (_fragment) _typed = null;
             else if (!fixedIt)
                 _typed = new TypedWord(new List<Stroke>(_word),
                     _manual ? _manualHkl : LanguageManager.CurrentHkl(), 1, _manual);
@@ -541,7 +608,7 @@ public sealed class AutoFixEngine : IDisposable
 
         _manual = false;
         _word.Clear();
-        _dirty = false;
+        _dirty = _fragment = false;
         return fixedIt;
     }
 
@@ -672,7 +739,7 @@ public sealed class AutoFixEngine : IDisposable
             if (f is null) return false;
             _last = null;
             _word.Clear();
-            _dirty = false;
+            _dirty = _fragment = false;
             _prev = null;
             // The word is back as typed: another press flips it again.
             if (_typed is { } t) _typed = t with { Hkl = f.FromHkl };
@@ -727,7 +794,7 @@ public sealed class AutoFixEngine : IDisposable
             List<Stroke> keys;
             IntPtr from;
             bool atCaret;
-            if (!_dirty && _word.Count > 0)
+            if (!_fragment && _word.Count > 0)
             {
                 keys = _word;
                 from = _manual ? _manualHkl : LanguageManager.CurrentHkl();
@@ -787,6 +854,31 @@ public sealed class AutoFixEngine : IDisposable
 
     /// <summary>A word was undone and learned (UI thread): the tray says so.</summary>
     public event Action<string>? Undone;
+
+    // ---- for tests: feed keys without a hook, see what the hotkey would take ----
+
+    internal void Press(uint vk, bool shift = false)
+    {
+        lock (_gate)
+        {
+            _shift = shift;
+            HandleKey(NativeMethods.WM_KEYDOWN, new NativeMethods.KBDLLHOOKSTRUCT { vkCode = vk });
+            _shift = false;
+        }
+    }
+
+    /// <summary>"KEYS|trailing spaces", or null when the hotkey must read the field.</summary>
+    internal string? HotkeyTarget()
+    {
+        lock (_gate)
+        {
+            static string K(List<Stroke> w) => string.Concat(w.Select(s => (char)s.Vk));
+            if (!_fragment && _word.Count > 0) return K(_word) + "|0";
+            return _typed is { } t ? $"{K(t.Keys)}|{t.Trailing}" : null;
+        }
+    }
+
+    internal bool WordIsDirty { get { lock (_gate) return _dirty; } }
 
     // ------------------------------------------------------------- helpers
 

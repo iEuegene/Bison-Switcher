@@ -47,9 +47,15 @@ public sealed class FocusLanguageEnforcer
     // caret is in an address bar even if auto-English is off.
     public void StartIfEnabled() => _timer.Start();
 
-    private void Tick()
+    private bool _polling;
+
+    private async void Tick()
     {
-        var field = FocusInspector.Focused();
+        if (_polling) return; // the focused app is still answering the previous poll
+        _polling = true;
+        FocusedField? field;
+        try { field = await FocusInspector.PollAsync(); }
+        finally { _polling = false; }
         if (field is null) return;
 
         // Identify the focused element, NOT its Name: editors like Notepad++
@@ -63,7 +69,7 @@ public sealed class FocusLanguageEnforcer
         _lastSignature = sig;
 
         // A new field means a new caret position for auto-fix.
-        App.AutoFix?.FocusMoved();
+        App.AutoFix?.FieldChanged();
 
         string kind = field.Guess;
         LastGuess = kind;

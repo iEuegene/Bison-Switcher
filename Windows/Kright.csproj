@@ -14,7 +14,7 @@
     <Product>Bison Switcher</Product>
     <Description>Bison Switcher (BS) — UA/EN layout auto-fix, based on Kright by Yaron Walter (MIT)</Description>
     <RootNamespace>Kright</RootNamespace>
-    <Version>1.7.1</Version>
+    <Version>1.7.2</Version>
   </PropertyGroup>
 
   <!-- UI Automation (focused-field detection) ships with the Windows Desktop
@@ -30,6 +30,10 @@
   <ItemGroup>
     <PackageReference Include="NetSparkleUpdater.SparkleUpdater" Version="3.0.4" />
     <PackageReference Include="NetSparkleUpdater.UI.WPF" Version="3.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kright.Tests" />
   </ItemGroup>
 
   <!-- Brand fonts (OFL): Geist for text, Unbounded for headlines. -->
