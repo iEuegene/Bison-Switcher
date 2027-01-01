@@ -279,7 +279,7 @@ public sealed class AutoFixEngine : IDisposable
     {
         lock (_gate)
         {
-            _movedAt = Environment.TickCount64;
+            _movedAt = _leftFieldAt = Environment.TickCount64;
             if (_word.Count > 0) MarkDirtyLocked();
             else ResetLocked();
         }
@@ -627,7 +627,7 @@ public sealed class AutoFixEngine : IDisposable
     internal void OnShortcut(int vk, bool win)
     {
         if (win && vk == NativeMethods.VK_SPACE && _word.Count == 0) return;
-        _movedAt = Environment.TickCount64;
+        _movedAt = _leftFieldAt = Environment.TickCount64;
         bool movesCaret = vk is NativeMethods.VK_BACK or (>= 0x21 and <= 0x28) or NativeMethods.VK_DELETE
                           or 0x59 or 0x5A; // Ctrl+Y / Ctrl+Z put back text we never saw
         MarkDirtyLocked(fragment: movesCaret || _fragment || _word.Count > 0);
@@ -683,6 +683,13 @@ public sealed class AutoFixEngine : IDisposable
         if (fg.CurrentIsElevated && !Environment.IsPrivilegedProcess) return "elevated";
         return null;
     }
+
+    private long _leftFieldAt = long.MinValue / 2; // last time the focus could have gone elsewhere
+
+    /// <summary>The caret is in a browser address bar, and that was seen after the last click
+    /// or shortcut. Right after a click the poll still remembers the previous field.</summary>
+    private bool InAddressBar() =>
+        App.Enforcer is { LastGuess: FocusedField.AddressBarKind } e && e.GuessedAt >= _leftFieldAt;
 
     private static string? Paused(AppLanguageEnforcer fg) =>
         fg.CurrentPause is "game" && !AppSettings.Current.AutoFixDisableInGames ? null : fg.CurrentPause;
@@ -854,7 +861,7 @@ public sealed class AutoFixEngine : IDisposable
 
         // Chromium/Firefox address bars inline-autocomplete: the suggested tail is
         // selected after the caret, and the first Backspace would only delete it.
-        bool addressBar = App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
+        bool addressBar = InAddressBar();
 
         if (!KeystrokeReplacer.SendReplacement(removed.Length, inserted, boundaryVk, dropSuggestion: addressBar))
             return false;
@@ -899,7 +906,7 @@ public sealed class AutoFixEngine : IDisposable
         if (fix is null || fix == core) return false;
 
         string inserted = fix + tail;
-        bool addressBar = App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
+        bool addressBar = InAddressBar();
         if (!KeystrokeReplacer.SendReplacement(shown.Length, inserted, boundaryVk, dropSuggestion: addressBar))
             return false;
 
@@ -1032,7 +1039,7 @@ public sealed class AutoFixEngine : IDisposable
         }
 
         // Address-bar inline autocomplete selects a tail after the caret.
-        bool addressBar = trailing == 0 && App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
+        bool addressBar = trailing == 0 && InAddressBar();
         int back = typed.Length + trailing;
         string text = alt + new string(' ', trailing);
         AfterKeysReleased(() =>

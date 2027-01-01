@@ -157,6 +157,13 @@ internal static class LiveTextCheck
             await Task.Delay(120);
             return await CaretWordFixer.CleanPasteAsync(false) && await one;
         }, joined);
+        Put("ghbdsn ", 6, 0); Selected(false);
+        await Step("paste pressed while the hotkey is still working", async () =>
+        {
+            var fix = CaretWordFixer.FixAsync();
+            await Task.Delay(5);
+            return await CaretWordFixer.CleanPasteAsync(false) && await fix;
+        }, "привіт" + lines + " ");
         kept = Clipboard.GetText() == lines;
         log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back after joining");
         w.Close();

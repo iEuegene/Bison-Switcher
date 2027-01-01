@@ -91,6 +91,14 @@ public partial class App : Application
         AutoFix.Start();
         AutoFix.Undone += word => ShowInfoBalloon("Більше не виправлятиму",
             $"\"{word}\" додано в \"Не виправляти\". Прибрати можна на сторінці \"Словник\".");
+        // Once per run: otherwise the learned words would silently be gone after a restart.
+        bool told = false;
+        AppSettings.SaveFailed += why => Dispatcher.InvokeAsync(() =>
+        {
+            if (told) return;
+            told = true;
+            ShowInfoBalloon("Не вдалося зберегти налаштування", $"Нові слова й зміни зникнуть після перезапуску. Причина: {why}");
+        });
         AppEnforcer.ForegroundChanged += AutoFix.FocusMoved;
         AppEnforcer.ForegroundChanged += AutoFix.RequestCapsSync;
         // Keys pressed on the lock screen never reach the hook, and sleep may drop it.
