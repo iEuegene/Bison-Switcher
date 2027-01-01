@@ -4,7 +4,7 @@
 ; Per-user install: no admin rights, no UAC prompt.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.9.0"
+  #define MyAppVersion "1.13.2"
 #endif
 #define MyAppName "Bison Switcher"
 #define MyAppExeName "BisonSwitcher.exe"
@@ -81,33 +81,131 @@ Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment:
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
+; Not on a silent update: it would switch autostart back on for those who turned it off in
+; the app, and start a second, normal copy next to the admin-mode task.
 ; Same autostart entry the app's own "Запускати разом з Windows" toggle uses.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BisonSwitcher"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BisonSwitcher"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: startup; Check: MaySetAutostart
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent; Check: not AdminTaskExists
 ; Silent update started from the app: bring the app back afterwards.
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent and not AdminTaskExists
+; Admin mode: only the task starts BS with the rights the user gave it.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Bison Switcher (admin)"""; Flags: runhidden nowait; Check: AdminTaskExists
 
 [Code]
 const
   BrandInk    = $0032201B;  { #1B2032 as BGR }
   BrandOrange = $001F9AFF;  { #FF9A1F }
   BrandMuted = $00606060;
+  AdminTask = 'Bison Switcher (admin)';  { the same name as in StartupManager.cs }
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B1505A17-C4E2-4F7B-9A3D-2E8F6C1B5A90}_is1';
 
-procedure StopRunningApp();
+var
+  FirstInstall: Boolean;
+
+function InitializeSetup(): Boolean;
+begin
+  FirstInstall := not RegKeyExists(HKCU, UninstallKey);
+  Result := True;
+end;
+
+function AdminTaskExists(): Boolean;
 var
   Code: Integer;
 begin
-  { Single-file exe is locked while it runs; close it quietly before copying/removing. }
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM BisonSwitcherPortable.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN "' + AdminTask + '"', '', SW_HIDE,
+                 ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+{ Not on a silent update (the user may have switched it off in the app), and not in admin mode:
+  there the task starts BS, and a second, normal copy would get in its way. }
+function MaySetAutostart(): Boolean;
+begin
+  Result := (FirstInstall or not WizardSilent()) and not AdminTaskExists();
+end;
+
+function GetCurrentProcessId(): LongWord; external 'GetCurrentProcessId@kernel32.dll stdcall';
+function ProcessIdToSessionId(Pid: LongWord; var Session: LongWord): Boolean;
+  external 'ProcessIdToSessionId@kernel32.dll stdcall';
+
+{ Only copies in this session: another Windows account runs its own BS from its own folder. }
+function KillArgs(const Exe: String): String;
+var
+  Session: LongWord;
+begin
+  Result := '/F /IM ' + Exe;
+  if ProcessIdToSessionId(GetCurrentProcessId(), Session) then
+    Result := Result + ' /FI "SESSION eq ' + IntToStr(Session) + '"';
+end;
+
+{ Closes one exe by name. False if a copy is running and Windows did not let us close it. }
+function Kill(const Exe: String): Boolean;
+var
+  Code: Integer;
+begin
+  { 0 = closed, 128 = not running }
+  Result := Exec(ExpandConstant('{sys}\taskkill.exe'), KillArgs(Exe), '', SW_HIDE, ewWaitUntilTerminated, Code)
+            and ((Code = 0) or (Code = 128));
+end;
+
+function KillAll(): Boolean;
+var
+  App, Portable: Boolean;
+begin
+  App := Kill('{#MyAppExeName}');
+  Portable := Kill('BisonSwitcherPortable.exe');
+  Result := App and Portable;
+end;
+
+{ One UAC prompt for the whole command line. }
+procedure RunAsAdmin(const Command: String);
+var
+  Code: Integer;
+begin
+  ShellExec('runas', ExpandConstant('{cmd}'), '/C ' + Command, ExpandConstant('{sys}'), SW_HIDE,
+            ewWaitUntilTerminated, Code);
+end;
+
+function KillCommand(): String;
+begin
+  Result := 'taskkill ' + KillArgs('{#MyAppExeName}') + ' & taskkill ' + KillArgs('BisonSwitcherPortable.exe');
+end;
+
+{ The exe is locked while it runs. In admin mode a normal installer may not close it. }
+function StopRunningApp(): Boolean;
+begin
+  Result := KillAll();
+  if not Result then
+  begin
+    RunAsAdmin(KillCommand);
+    Result := KillAll();
+  end;
+end;
+
+{ Closes the app and removes the admin-mode task. Without the exe the task would start, with the
+  highest rights, anything put in its place. }
+function ClearAdminMode(): Boolean;
+var
+  Code: Integer;
+  Closed: Boolean;
+begin
+  Closed := KillAll();
+  if AdminTaskExists() then
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /F /TN "' + AdminTask + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not Closed or AdminTaskExists() then
+  begin
+    RunAsAdmin(KillCommand + ' & schtasks /Delete /F /TN "' + AdminTask + '"');
+    Closed := KillAll();
+  end;
+  Result := Closed and not AdminTaskExists();
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopRunningApp();
   Result := '';
+  if not StopRunningApp() then
+    Result := 'Bison Switcher працює з правами адміністратора, і закрити його не вдалося. Вийдіть з програми через значок у треї і запустіть інсталятор ще раз.';
 end;
 
 procedure AddFeature(Page: TWizardPage; var Top: Integer; const Title, Text: String);
@@ -166,10 +264,11 @@ begin
     'Нічого не надсилає в інтернет і не записує набраний текст. У полях паролів вимикається повністю.');
 end;
 
+{ WinGet removes silently, and then nobody is asked: if Windows refuses the rights that admin
+  mode needs, nothing is removed at all. Otherwise the question comes first, see below. }
 function InitializeUninstall(): Boolean;
 begin
-  StopRunningApp();
-  Result := True;
+  Result := not UninstallSilent() or ClearAdminMode();
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -177,7 +276,15 @@ var
   SettingsDir: String;
 begin
   if CurUninstallStep = usUninstall then
+  begin
+    { Here and not earlier: until now the user could still say no. }
+    if not UninstallSilent() and not ClearAdminMode() then
+    begin
+      MsgBox('Bison Switcher працює з правами адміністратора. Без вашого дозволу його не можна ані закрити, ані видалити. Нічого не видалено.', mbError, MB_OK);
+      Abort();
+    end;
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'BisonSwitcher');
+  end;
 
   if CurUninstallStep = usPostUninstall then
   begin

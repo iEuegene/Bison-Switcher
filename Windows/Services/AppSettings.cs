@@ -19,10 +19,11 @@ public sealed class AppSettings
     public bool CleanPasteTypography { get; set; } = true;
     /// <summary>Remove utm_*, gclid, fbclid… from links.</summary>
     public bool CleanPasteTrackers { get; set; } = true;
-    // Letter case of the selection: Ctrl+Alt+U.
+    // Letter case of the selection: Ctrl+Alt+Shift+C. Not Ctrl+Alt+U, the default up to 1.13.1:
+    // right Alt is Ctrl+Alt for Windows, and right Alt+Г types ґ.
     public bool CaseEnabled { get; set; } = true;
-    public uint CaseModifiers { get; set; } = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT;
-    public uint CaseVk { get; set; } = 0x55; // 'U'
+    public uint CaseModifiers { get; set; } = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_SHIFT;
+    public uint CaseVk { get; set; } = 0x43; // 'C'
     /// <summary>Two quick Shift taps do the same as the hotkey. Off by default.</summary>
     public bool DoubleShiftEnabled { get; set; } = false;
     // On by default: switch to English on email / URL / password fields.
@@ -111,11 +112,27 @@ public sealed class AppSettings
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();
 
-    private static AppSettings Load() =>
-        SettingsFile.Read<AppSettings>(FilePath)
-        // First run after the rename: carry over the Kright settings (rules, hotkey…).
-        ?? SettingsFile.Read<AppSettings>(LegacyFilePath)
-        ?? new AppSettings();
+    private static AppSettings Load()
+    {
+        var s = SettingsFile.Read<AppSettings>(FilePath)
+            // First run after the rename: carry over the Kright settings (rules, hotkey…).
+            ?? SettingsFile.Read<AppSettings>(LegacyFilePath)
+            ?? new AppSettings();
+        s.Migrate();
+        return s;
+    }
+
+    /// <summary>1 = the letter-case hotkey no longer takes ґ away.</summary>
+    public int SettingsVersion { get; set; }
+
+    internal void Migrate()
+    {
+        if (SettingsVersion >= 1) return;
+        SettingsVersion = 1;
+        if (CaseVk != 0x55 || CaseModifiers != (NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT)) return;
+        var fresh = new AppSettings();
+        (CaseModifiers, CaseVk) = (fresh.CaseModifiers, fresh.CaseVk);
+    }
 
     /// <summary>The settings and the dictionary could not be written to disk.</summary>
     public static event Action<string>? SaveFailed;

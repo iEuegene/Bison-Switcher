@@ -204,6 +204,9 @@ public static class UpdateService
         }
     }
 
+    /// <summary>For tests: the download without the install.</summary>
+    internal static Task DownloadAsync(string url, string path) => new Downloader(null).RunAsync(url, path);
+
     private sealed class Downloader(IProgress<DownloadProgress>? progress)
     {
         private static readonly TimeSpan Stall = TimeSpan.FromSeconds(30);
@@ -265,7 +268,9 @@ public static class UpdateService
                     await using var src = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
                     await using var dst = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Write, 1 << 16, true);
                     dst.Position = pos;
-                    pos += await CopyAsync(src, dst, to - pos + 1).ConfigureAwait(false);
+                    // Counted as it arrives: a dropped connection throws, and the retry must go on
+                    // from the bytes already written, not fetch and count them again.
+                    await CopyAsync(src, dst, to - pos + 1, n => pos += n).ConfigureAwait(false);
                     if (pos > to) return;
                     throw new IOException("з'єднання обірвалося.");
                 }
@@ -278,7 +283,7 @@ public static class UpdateService
 
         /// <summary>Copies up to <paramref name="limit"/> bytes; a read that stalls for
         /// 30 s aborts. Returns the number of bytes copied.</summary>
-        private async Task<long> CopyAsync(Stream src, Stream dst, long limit)
+        private async Task<long> CopyAsync(Stream src, Stream dst, long limit, Action<int>? written = null)
         {
             var buf = new byte[1 << 16];
             long copied = 0;
@@ -291,6 +296,7 @@ public static class UpdateService
                 if (n == 0) break;
                 await dst.WriteAsync(buf.AsMemory(0, n)).ConfigureAwait(false);
                 copied += n;
+                written?.Invoke(n);
                 Interlocked.Add(ref _done, n);
             }
             return copied;

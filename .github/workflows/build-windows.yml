@@ -69,6 +69,59 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DMyAppVersion=$v" installer\BisonSwitcher.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # What WinGet and the in-app update do: silent install, silent update, silent uninstall.
+      - name: Installer, silently
+        run: |
+          $setup = "installer\output\BisonSwitcherSetup.exe"
+          $exe = "$env:LOCALAPPDATA\Programs\BisonSwitcher\BisonSwitcher.exe"
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $task = 'Bison Switcher (admin)'
+          function Autostart { (Get-ItemProperty $run -ErrorAction SilentlyContinue).BisonSwitcher }
+          function Silent($file) {
+            $p = Start-Process $file '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
+            if (-not $p.WaitForExit(180000)) { throw "$file hangs" }
+            if ($p.ExitCode) { throw "$file exited with $($p.ExitCode)" }
+          }
+          Silent $setup
+          if (-not (Test-Path $exe)) { throw 'not installed' }
+          if (-not (Autostart)) { throw 'first install: no autostart' }
+          Start-Sleep 8
+          if (-not (Get-Process BisonSwitcher -ErrorAction SilentlyContinue)) { throw 'the app is not running after the install' }
+          Remove-ItemProperty $run BisonSwitcher
+          Silent $setup
+          if (Autostart) { throw 'the update switched autostart back on' }
+          Start-Sleep 8
+          if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'expected one running copy after the update' }
+          # Admin mode: the update must start BS through its task and leave autostart alone.
+          schtasks /Create /F /TN $task /TR "$exe" /SC ONCE /ST 00:00 /RL HIGHEST /IT | Out-Null
+          Silent $setup
+          if (Autostart) { throw 'the update added autostart next to admin mode' }
+          Start-Sleep 8
+          if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'admin mode: expected one running copy after the update' }
+          if ((Get-ScheduledTaskInfo -TaskName $task).LastRunTime -lt (Get-Date).AddMinutes(-5)) { throw 'the update did not start BS through the admin task' }
+          # An update started from BS that the task itself has started: the installer is then a
+          # child of that task, and the task must still be able to start BS again.
+          $log = "$env:RUNNER_TEMP\task.log"; $ps1 = "$env:RUNNER_TEMP\task.ps1"
+          $full = (Resolve-Path $setup).Path
+          @"
+          Add-Content '$log' run
+          if (@(Get-Content '$log').Count -eq 1) { Start-Process '$full' '/SILENT /SUPPRESSMSGBOXES /NORESTART'; Start-Sleep 1 }
+          "@ | Set-Content $ps1
+          Stop-Process -Name BisonSwitcher -Force; Start-Sleep 3   # the task is still "running" while this copy is
+          Register-ScheduledTask -Force -TaskName $task `
+            -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest) `
+            -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps1`"") `
+            -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew) | Out-Null
+          Start-ScheduledTask -TaskName $task
+          Start-Sleep 45
+          Get-ScheduledTaskInfo -TaskName $task | Format-List LastRunTime, LastTaskResult
+          if (@(Get-Content $log).Count -ne 2) { throw "the task ran $(@(Get-Content $log).Count) time(s), expected 2" }
+          Silent "$env:LOCALAPPDATA\Programs\BisonSwitcher\unins000.exe"
+          Start-Sleep 3
+          if (Test-Path $exe) { throw 'the exe is still there after uninstall' }
+          if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { throw 'the admin task is still there after uninstall' }
+          'install, update and uninstall: OK'
+
       - name: Name the portable build
         run: Copy-Item publish-ua\BisonSwitcher.exe publish-ua\BisonSwitcherPortable.exe
 

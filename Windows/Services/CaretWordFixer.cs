@@ -49,13 +49,28 @@ public static class CaretWordFixer
         return IsSpreadsheet(title.ToString(), root.ToString(), focus.ToString());
     }
 
+    /// <summary>The name in the tab title follows the language of the Google account.</summary>
+    private static readonly string[] GoogleSheets =
+    {
+        "Google Таблиці", "Google Таблицы", "Google Tabellen", "Arkusze Google", "Tabulky Google",
+        "Hojas de cálculo de Google", "Planilhas Google", "Fogli Google",
+    };
+
+    /// <summary>Cells are copied with tabs between them, and the last one may be empty. Tabs at
+    /// the start of a line alone are indentation.</summary>
+    internal static bool LooksLikeCells(string copied)
+    {
+        string line = copied.TrimEnd('\r', '\n');
+        return line.EndsWith('\t') || line.TrimStart().Contains('\t');
+    }
+
     internal static bool IsSpreadsheet(string title, string rootClass, string focusClass)
     {
         if (rootClass == "XLMAIN") return focusClass is not ("EXCEL6" or "EXCEL<");
         return title.Contains("LibreOffice Calc", StringComparison.OrdinalIgnoreCase)
             || title.Contains("OpenOffice Calc", StringComparison.OrdinalIgnoreCase)
             || title.Contains("Google Sheets", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("Google Таблиці", StringComparison.OrdinalIgnoreCase);
+            || GoogleSheets.Any(t => title.Contains(t, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Splits the text before the caret into the last word and the
@@ -145,7 +160,7 @@ public static class CaretWordFixer
         }
     }
 
-    private static bool KeysReleased()
+    internal static bool KeysReleased()
     {
         var sw = Stopwatch.StartNew();
         while (AnyModifierDown())
@@ -173,16 +188,21 @@ public static class CaretWordFixer
             {
                 // The guess can't see everything: a menu command or a field that selects itself
                 // on a click. UI Automation has been answering while the keys went up.
+                bool late = false;
+                var asked = Stopwatch.StartNew();
                 if (ask || SaysSelected(state, 20))
                 {
-                    string? text = CopySelection(state, out bool stop);
+                    string? text = CopySelection(state, out bool stop, out late);
                     if (stop) return false;
                     if (text != null) return ReplaceSelection(text);
                 }
                 KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
                 // The line is selected on screen now, and any key typed over it would wipe it,
                 // so the text is finished before the clipboard is put back.
-                word = Replace(Copy(500) ?? "");
+                int activity = App.AutoFix.Activity;
+                string? line = late ? CopySettled(500, asked) : Copy(500);
+                word = Replace(line ?? "");
+                if (line is null) AwaitLateCopy(activity);
                 return word != null;
             });
         }
@@ -198,8 +218,9 @@ public static class CaretWordFixer
         window == NativeMethods.GetForegroundWindow() && activity == App.AutoFix.Activity;
 
     /// <summary>The selected text, or null if nothing is selected. <paramref name="stop"/>:
-    /// there is a selection, but it can't be read or edited, so leave everything alone.</summary>
-    private static string? CopySelection(Task<(bool? Selected, bool ReadOnly)> state, out bool stop)
+    /// there is a selection, but it can't be read or edited, so leave everything alone.
+    /// <paramref name="late"/>: nothing came in time and nobody said that nothing is selected.</summary>
+    private static string? CopySelection(Task<(bool? Selected, bool ReadOnly)> state, out bool stop, out bool late)
     {
         // With nothing selected most apps copy nothing, so waiting is the price of asking:
         // shorter once UI Automation says there is no selection, longer if there is one.
@@ -210,7 +231,29 @@ public static class CaretWordFixer
         // Text on a web page can be selected but not edited, and keys typed there are the
         // site's shortcuts.
         stop = found ? known && state.Result.ReadOnly : selected == true;
+        late = text is null && selected is null;
         return found && !stop ? text : null;
+    }
+
+    /// <summary>A copy made right after one that went unanswered. A slow app may only now be
+    /// answering the first one, with the selection that was there before, and that text must not
+    /// be taken for the line: Backspaces counted from it would delete something else. So the text
+    /// has to stay the same for as long as the answer took; null if it doesn't.</summary>
+    private static string? CopySettled(int waitMs, Stopwatch sinceFirst)
+    {
+        if (Copy(waitMs) is not { } first) return null;
+        uint seq = NativeMethods.GetClipboardSequenceNumber();
+        int settle = (int)Math.Clamp(sinceFirst.ElapsedMilliseconds, 60, 700);
+        for (var sw = Stopwatch.StartNew(); sw.ElapsedMilliseconds < settle; Thread.Sleep(5))
+            if (NativeMethods.GetClipboardSequenceNumber() != seq) break;
+        if (NativeMethods.GetClipboardSequenceNumber() == seq) return first;
+        Thread.Sleep(30); // let it finish writing
+        for (int i = 0; i < 10; i++) // another program may hold the clipboard
+        {
+            if (ReadClipboardText() is { } now) return now == first ? first : null;
+            Thread.Sleep(10);
+        }
+        return null;
     }
 
     /// <summary>Ctrl+C, then the text it put on the clipboard; null if there was none in time.
@@ -235,6 +278,21 @@ public static class CaretWordFixer
             if (ReadClipboardText() is { } t) return t;
         }
         return null;
+    }
+
+    /// <summary>Nothing was copied in time. If the app answers after all, that must happen before
+    /// the user's clipboard is put back, or the late text would replace it. Stops as soon as the
+    /// user does something: the next copy may be their own.</summary>
+    private static void AwaitLateCopy(int activity)
+    {
+        uint seq = NativeMethods.GetClipboardSequenceNumber();
+        for (var sw = Stopwatch.StartNew(); sw.ElapsedMilliseconds < 700; Thread.Sleep(5))
+        {
+            if (App.AutoFix.Activity != activity) return;
+            if (NativeMethods.GetClipboardSequenceNumber() == seq) continue;
+            Thread.Sleep(30);
+            return;
+        }
     }
 
     private static bool OwnedByOle()
@@ -346,7 +404,7 @@ public static class CaretWordFixer
         if (!App.AutoFix.SelectionPossible && !SaysSelected(state, 150)) return false;
         return WithClipboard(() =>
         {
-            if (CopySelection(state, out _) is not { } text || text.Length > SelectionConverter.MaxLength) return false;
+            if (CopySelection(state, out _, out _) is not { } text || text.Length > SelectionConverter.MaxLength) return false;
             var forms = CaseCycle.Forms(text);
             if (forms.Count < 2) return false; // no letters
             if (NeedsPaste(text) ? !Paste(forms[0]) : !KeystrokeReplacer.SendReplacement(0, forms[0])) return false;
@@ -429,6 +487,8 @@ public static class CaretWordFixer
     /// <summary>Drops the selection and retypes the last word of the line.</summary>
     private static (string, string)? Replace(string line)
     {
+        if (LooksLikeCells(line)) line = ""; // typing there would overwrite a cell
+
         // Shift+Home selects one line, but some apps copy it with a line break.
         int nl = line.LastIndexOfAny(new[] { '\r', '\n' });
         if (nl >= 0) line = line[(nl + 1)..];

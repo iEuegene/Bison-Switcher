@@ -41,6 +41,7 @@ public partial class App : Application
     public static ReleaseInfo? AvailableUpdate { get; set; }
     private System.Windows.Threading.DispatcherTimer? _updateTimer;
 
+    private const string MutexName = @"Local\BisonSwitcher.SingleInstance";
     private static System.Threading.Mutex? _singleInstance;
     private ToolStripMenuItem? _autoFixItem;
 
@@ -50,7 +51,9 @@ public partial class App : Application
 
         // One copy only: autostart + installer shortcut + a manual launch would
         // otherwise stack keyboard hooks and fix every word twice.
-        _singleInstance = new System.Threading.Mutex(true, @"Local\BisonSwitcher.SingleInstance", out bool first);
+        bool first;
+        try { _singleInstance = new System.Threading.Mutex(true, MutexName, out first); }
+        catch (UnauthorizedAccessException) { first = false; } // held by a copy with admin rights
         if (!first) { Shutdown(); return; }
 
         StartupManager.MigrateLegacy();
@@ -186,7 +189,9 @@ public partial class App : Application
         _singleInstance?.Dispose();
         _singleInstance = null;
         bool started = elevated ? StartupManager.RunElevatedTask() : StartupManager.StartUnelevated();
-        if (started) Current.Shutdown();
+        if (started) { Current.Shutdown(); return; }
+        // Staying: take the mutex back, or a second copy could start next to this one.
+        _singleInstance = new System.Threading.Mutex(true, MutexName);
     }
 
     private void ShowUpdateBalloon(ReleaseInfo u)
@@ -360,7 +365,10 @@ public partial class App : Application
         UserWords.LearnFromHotkey(s.Original, s.Converted);
 
         System.Threading.Tasks.Task.Run(() =>
-            KeystrokeReplacer.ReplaceLastWord(s.Original.Length, s.Converted));
+        {
+            // With Ctrl still down a Backspace deletes a whole word.
+            if (CaretWordFixer.KeysReleased()) KeystrokeReplacer.ReplaceLastWord(s.Original.Length, s.Converted);
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)
