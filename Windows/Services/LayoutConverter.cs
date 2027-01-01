@@ -61,9 +61,10 @@ public static class LayoutConverter
         if (latin == otherCount) return null;
         bool typedIsLatin = latin > otherCount;
 
-        var english = LanguageManager.FirstEnglish();
-        var other = LanguageManager.FirstNonEnglish();
-        if (english is null || other is null) return null;
+        var set = LanguageManager.ConversionSet();
+        if (set.Count < 2) return null;
+        var english = set[0];
+        var other = typedIsLatin ? Target(unit, english, set) : Source(unit, set);
 
         string? converted = typedIsLatin
             ? KeyboardLayoutMap.Convert(unit, english.Hkl, other.Hkl)   // Latin → the other language
@@ -85,6 +86,27 @@ public static class LayoutConverter
 
         return new LayoutSuggestion(unit, converted!, from, to, full)
             { ToHkl = toHkl, FromLang = fromLang, ToLang = toLang };
+    }
+
+    /// <summary>Which Cyrillic layout Latin letters were meant for: with Russian on,
+    /// the one where they make a known word.</summary>
+    private static InputLanguage Target(string unit, InputLanguage latin, List<InputLanguage> set)
+    {
+        if (set.Count == 2) return set[1];
+        var readings = set.Skip(1)
+            .Select(l => new Reading(l.Lang, KeyboardLayoutMap.Convert(unit, latin.Hkl, l.Hkl) ?? "")).ToList();
+        return set[1 + LayoutChooser.PickManual(readings, App.AutoFix?.CyrillicContext ?? "uk", WordRanks.Embedded)];
+    }
+
+    /// <summary>Which Cyrillic layout the text on screen was typed in: the letters that
+    /// only one of them has, otherwise the layout that is on now.</summary>
+    private static InputLanguage Source(string unit, List<InputLanguage> set)
+    {
+        if (set.Count == 2) return set[1];
+        var low = unit.ToLowerInvariant();
+        if (low.Any(c => c is 'ы' or 'э' or 'ъ' or 'ё')) return set[2];
+        if (low.Any(c => c is 'і' or 'ї' or 'є' or 'ґ')) return set[1];
+        return set.Skip(1).FirstOrDefault(l => l.IsCurrent) ?? set[1];
     }
 
     public static bool IsHebrew(char c) => c >= 0x0590 && c <= 0x05FF;

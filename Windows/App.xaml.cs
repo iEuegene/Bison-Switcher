@@ -58,6 +58,7 @@ public partial class App : Application
         System.Threading.Tasks.Task.Run(() =>
         {
             WordRanks.Embedded.Warm("uk", "en");
+            if (AppSettings.Current.RussianEnabled) WordRanks.Embedded.Warm("ru");
             GibberishDetector.Supports("en");
         });
 

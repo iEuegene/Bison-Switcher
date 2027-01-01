@@ -61,6 +61,7 @@ public sealed class SpellService
     {
         "uk" => "uk-UA",
         "en" => "en-US",
+        "ru" => "ru-RU",
         _ => null,
     };
 

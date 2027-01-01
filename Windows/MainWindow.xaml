@@ -942,6 +942,23 @@
                             <TextBlock x:Name="AutoLangStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
                         </StackPanel>
                     </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Російська розкладка"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Третя мова для автовиправлення і хоткея. Якщо не друкуєте російською, лишіть вимкненою."/>
+                                </StackPanel>
+                                <CheckBox x:Name="RussianCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Російська розкладка" Click="RussianCheck_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="RussianStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
+                            <Button x:Name="RussianAdd" Style="{StaticResource Btn}" Content="Відкрити параметри мови" Margin="0,10,0,0" Visibility="Collapsed" Click="OpenLanguageSettings_Click"/>
+                        </StackPanel>
+                    </ContentControl>
                 </StackPanel>
             </ScrollViewer>
 

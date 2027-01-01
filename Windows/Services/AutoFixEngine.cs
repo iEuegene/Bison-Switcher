@@ -35,8 +35,9 @@ public sealed class AutoFixEngine : IDisposable
 
     /// <summary>The last finished word and the spaces typed after it, so the manual
     /// hotkey can still reach back to it. <c>Hkl</c> is the layout it is shown in
-    /// now; <c>Converted</c> means it was already rewritten once (no learning).</summary>
-    private sealed record TypedWord(List<Stroke> Keys, IntPtr Hkl, int Trailing, bool Converted);
+    /// now; <c>Converted</c> means it was already rewritten once (no learning);
+    /// <c>Seen</c> lists the layouts the hotkey has shown, the original one first.</summary>
+    private sealed record TypedWord(List<Stroke> Keys, IntPtr Hkl, int Trailing, bool Converted, IReadOnlyList<IntPtr> Seen);
 
     private readonly NativeMethods.LowLevelKeyboardProc _kbProc;
     private readonly NativeMethods.LowLevelKeyboardProc _mouseProc; // same signature
@@ -62,12 +63,17 @@ public sealed class AutoFixEngine : IDisposable
     private TypedWord? _typed;     // last finished word, for the manual hotkey
     private bool _manual;          // current word was converted by the hotkey: auto-fix leaves it alone
     private IntPtr _manualHkl;     // ...and the layout it is shown in now
+    private IReadOnlyList<IntPtr> _manualSeen = Array.Empty<IntPtr>(); // ...and the ones already shown
+    private volatile string _cyrillic = "uk"; // Cyrillic language last typed, decides between uk and ru
     private IntPtr _fixedToHkl;    // layout of the word auto-fix just typed (0: merged/spell fix)
 
     private static readonly uint OwnPid = (uint)Environment.ProcessId;
     private readonly Dictionary<IntPtr, string> _langCache = new();
     private readonly System.Windows.Threading.Dispatcher _ui;
     private volatile Lists _lists;
+
+    /// <summary>"uk" or "ru": the Cyrillic language the user typed last.</summary>
+    public string CyrillicContext => _cyrillic;
 
     /// <summary>Last decision, for the Detect tab (word → result · reason).</summary>
     public string? LastDecision { get; private set; }
@@ -403,6 +409,7 @@ public sealed class AutoFixEngine : IDisposable
                 _word.AddRange(w.Keys);
                 _manual = true;
                 _manualHkl = w.Hkl;
+                _manualSeen = w.Seen;
                 _typed = null;
                 _prev = null;
             }
@@ -599,11 +606,15 @@ public sealed class AutoFixEngine : IDisposable
         {
             if (_fragment) _typed = null;
             else if (!fixedIt)
-                _typed = new TypedWord(new List<Stroke>(_word),
-                    _manual ? _manualHkl : LanguageManager.CurrentHkl(), 1, _manual);
+            {
+                var shownIn = _manual ? _manualHkl : LanguageManager.CurrentHkl();
+                _typed = new TypedWord(new List<Stroke>(_word), shownIn, 1, _manual,
+                    _manual ? _manualSeen : new[] { shownIn });
+                NoteCyrillic(LangOf(shownIn));
+            }
             else
                 _typed = _fixedToHkl != IntPtr.Zero
-                    ? new TypedWord(new List<Stroke>(_word), _fixedToHkl, 1, true)
+                    ? new TypedWord(new List<Stroke>(_word), _fixedToHkl, 1, true, new[] { _fixedToHkl })
                     : null;
         }
         // (_word empty: _typed already counted this space above.)
@@ -612,6 +623,11 @@ public sealed class AutoFixEngine : IDisposable
         _word.Clear();
         _dirty = _fragment = false;
         return fixedIt;
+    }
+
+    private void NoteCyrillic(string lang)
+    {
+        if (lang is "uk" or "ru") _cyrillic = lang;
     }
 
     private bool TryFix(ushort boundaryVk)
@@ -642,16 +658,29 @@ public sealed class AutoFixEngine : IDisposable
 
         IntPtr cur = LanguageManager.CurrentHkl();
         bool curLatin = LanguageManager.IsLatin(cur);
-        var other = LanguageManager.Enabled().FirstOrDefault(l => LanguageManager.IsLatin(l.Hkl) != curLatin);
-        if (other is null) return false;
+        string fromLang = LangOf(cur);
+        // Typing in a Russian layout that is switched off in the settings: not ours.
+        if (fromLang == "ru" && !AppSettings.Current.RussianEnabled) return false;
 
         string? typed = Render(_word, cur);
-        string? alt = Render(_word, other.Hkl);
-        if (typed is null || alt is null) return false;
+        if (typed is null) return false;
 
-        string fromLang = LangOf(cur);
         var opts = Options(lists);
-        var d = WordDecider.Decide(typed, alt, fromLang, other.Lang, opts, WordRanks.Embedded);
+        var targets = new List<InputLanguage>();
+        var readings = new List<Reading>();
+        foreach (var l in LanguageManager.ConversionSet())
+        {
+            if (LanguageManager.IsLatin(l.Hkl) == curLatin || Render(_word, l.Hkl) is not { } text) continue;
+            targets.Add(l);
+            readings.Add(new Reading(l.Lang, text,
+                WordDecider.Decide(typed, text, fromLang, l.Lang, opts, WordRanks.Embedded)));
+        }
+        if (targets.Count == 0) return false;
+
+        int pick = Math.Max(0, LayoutChooser.PickFix(readings, _cyrillic, WordRanks.Embedded));
+        var other = targets[pick];
+        string alt = readings[pick].Text;
+        var d = readings[pick].Decision;
         LastDecision = $"{typed} → {alt}: {(d.Convert ? "FIX" : "keep")} · {d.Reason}";
         LastWord = new WordInfo(typed, alt, d.Convert, d.Reason);
         if (!d.Convert) return false;
@@ -676,6 +705,7 @@ public sealed class AutoFixEngine : IDisposable
             return false;
 
         LanguageManager.Switch(other.Hkl);
+        NoteCyrillic(other.Lang);
         Interlocked.Increment(ref _fixCount);
         _lastInserted = inserted;
         if (removed == typed) _fixedToHkl = other.Hkl; // only this word on screen, now in the other layout
@@ -700,6 +730,7 @@ public sealed class AutoFixEngine : IDisposable
 
         IntPtr cur = LanguageManager.CurrentHkl();
         string lang = LangOf(cur);
+        if (lang == "ru" && !AppSettings.Current.RussianEnabled) return false;
         _spell ??= new SpellService();
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -744,7 +775,7 @@ public sealed class AutoFixEngine : IDisposable
             _dirty = _fragment = false;
             _prev = null;
             // The word is back as typed: another press flips it again.
-            if (_typed is { } t) _typed = t with { Hkl = f.FromHkl };
+            if (_typed is { } t) _typed = t with { Hkl = f.FromHkl, Converted = false, Seen = new[] { f.FromHkl } };
         }
 
         // The hotkey's Ctrl/Alt are still held: injected Backspaces would become
@@ -795,11 +826,13 @@ public sealed class AutoFixEngine : IDisposable
         {
             List<Stroke> keys;
             IntPtr from;
+            IReadOnlyList<IntPtr> seen;
             bool atCaret;
             if (!_fragment && _word.Count > 0)
             {
                 keys = _word;
                 from = _manual ? _manualHkl : LanguageManager.CurrentHkl();
+                seen = _manual ? _manualSeen : new[] { from };
                 trailing = 0;
                 learn = !_manual;
                 atCaret = true;
@@ -808,23 +841,22 @@ public sealed class AutoFixEngine : IDisposable
             {
                 keys = t.Keys;
                 from = t.Hkl;
+                seen = t.Seen;
                 trailing = t.Trailing;
                 learn = !t.Converted;
                 atCaret = false;
             }
             else return false;
 
-            bool fromLatin = LanguageManager.IsLatin(from);
-            var other = LanguageManager.Enabled().FirstOrDefault(l => LanguageManager.IsLatin(l.Hkl) != fromLatin);
-            if (other is null) return false;
-            string? a = Render(keys, from), b = Render(keys, other.Hkl);
-            if (a is null || b is null || a == b) return false;
+            if (Render(keys, from) is not { } a || NextReading(keys, seen) is not { } next || next.Text == a) return false;
             typed = a;
-            alt = b;
-            to = other.Hkl;
+            alt = next.Text;
+            to = next.Hkl;
+            seen = next.Seen;
+            NoteCyrillic(LangOf(to));
 
-            if (atCaret) { _manual = true; _manualHkl = to; }
-            else _typed = _typed! with { Hkl = to, Converted = true };
+            if (atCaret) { _manual = true; _manualHkl = to; _manualSeen = seen; }
+            else _typed = _typed! with { Hkl = to, Converted = true, Seen = seen };
             _last = null;
             _prev = null;
         }
@@ -850,8 +882,32 @@ public sealed class AutoFixEngine : IDisposable
         LastWord = new WordInfo(typed, alt, true, "hotkey");
         LastChange = new Change(typed, alt, null);
         if (learn) UserWords.LearnFromHotkey(typed, alt);
+        else UserWords.ForgetHotkey(typed); // pressed again: that reading was not it
         RaiseStateChanged();
         return true;
+    }
+
+    /// <summary>What the hotkey shows next: a layout not shown yet that changes the text,
+    /// the likeliest word first; after the last one, back to what was typed. With two
+    /// layouts that is a plain flip, with Russian on it goes round all three.</summary>
+    private (string Text, IntPtr Hkl, IReadOnlyList<IntPtr> Seen)? NextReading(List<Stroke> keys, IReadOnlyList<IntPtr> seen)
+    {
+        var set = LanguageManager.ConversionSet();
+        if (seen.Count == 0 || set.All(l => l.Hkl != seen[0])) return null;
+        var shown = seen.Select(h => Render(keys, h)).ToHashSet();
+        var langs = new List<InputLanguage>();
+        var readings = new List<Reading>();
+        // The context language first: it wins when no reading is a known word.
+        foreach (var l in set.OrderBy(l => l.Lang == _cyrillic ? 1 : LanguageManager.IsLatin(l.Hkl) ? 0 : 2))
+        {
+            if (seen.Contains(l.Hkl) || Render(keys, l.Hkl) is not { } text || shown.Contains(text)) continue;
+            langs.Add(l);
+            readings.Add(new Reading(l.Lang, text));
+        }
+        if (langs.Count == 0)
+            return seen.Count > 1 && Render(keys, seen[0]) is { } first ? (first, seen[0], new[] { seen[0] }) : null;
+        int i = LayoutChooser.PickManual(readings, _cyrillic, WordRanks.Embedded);
+        return (readings[i].Text, langs[i].Hkl, seen.Append(langs[i].Hkl).ToArray());
     }
 
     /// <summary>A word was undone and learned (UI thread): the tray says so.</summary>
@@ -879,6 +935,9 @@ public sealed class AutoFixEngine : IDisposable
             return _typed is { } t ? $"{K(t.Keys)}|{t.Trailing}" : null;
         }
     }
+
+    internal (string Text, IntPtr Hkl, IReadOnlyList<IntPtr> Seen)? NextReading(string keys, IReadOnlyList<IntPtr> seen)
+        => NextReading(keys.Select(c => new Stroke(c, false, false)).ToList(), seen);
 
     internal bool WordIsDirty { get { lock (_gate) return _dirty; } }
 
@@ -960,6 +1019,16 @@ public static class UserWords
             AppSettings.Save();
         }
         App.AutoFix?.InvalidateLists();
+    }
+
+    /// <summary>The hotkey was pressed again on a word it had just converted: take
+    /// back the one count <see cref="LearnFromHotkey"/> gave that reading.</summary>
+    public static void ForgetHotkey(string converted)
+    {
+        string w = converted.Trim();
+        int end = w.Length;
+        while (end > 0 && !char.IsLetter(w[end - 1])) end--;
+        if (AppSettings.Current.HotkeyFixCounts.Remove(WordDecider.Normalize(w[..end]))) AppSettings.Save();
     }
 
     private static bool Add(List<string> list, string word)

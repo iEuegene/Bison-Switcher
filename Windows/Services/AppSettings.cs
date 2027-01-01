@@ -41,6 +41,9 @@ public sealed class AppSettings
     public bool SpellCheckEnabled { get; set; } = false;
     /// <summary>Capital letter for the first word after ". ", "! ", "? ".</summary>
     public bool AutoCapitalize { get; set; } = true;
+    /// <summary>Russian as a third layout. Off by default: BS works with Ukrainian and
+    /// English, and a Russian layout installed in Windows is ignored.</summary>
+    public bool RussianEnabled { get; set; } = false;
     /// <summary>Words (as typed, lower-case) auto-fix must leave alone.</summary>
     public List<string> NeverConvert { get; set; } = new();
     /// <summary>Words (as they SHOULD read, lower-case) auto-fix always produces.</summary>

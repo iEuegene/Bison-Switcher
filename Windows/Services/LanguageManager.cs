@@ -5,6 +5,7 @@ namespace Kright.Services;
 public record InputLanguage(IntPtr Hkl, string Name, int LangId, bool IsCurrent)
 {
     public bool IsEnglish => (LangId & 0xFF) == 0x09;   // LANG_ENGLISH
+    public bool IsRussian => (LangId & 0x3FF) == 0x19;  // LANG_RUSSIAN
     /// <summary>2-letter ISO code (lowercased) — Name is already the ISO code.</summary>
     public string Lang => Name.ToLowerInvariant();
 }
@@ -30,6 +31,30 @@ public static class LanguageManager
         return list;
     }
 
+    /// <summary>Layouts BS works with: everything in Windows except Russian, which is
+    /// off until the user turns it on (<see cref="AppSettings.RussianEnabled"/>).</summary>
+    public static List<InputLanguage> Active() => Allowed(Enabled(), AppSettings.Current.RussianEnabled);
+
+    internal static List<InputLanguage> Allowed(List<InputLanguage> all, bool russian)
+        => russian ? all : all.Where(l => !l.IsRussian).ToList();
+
+    /// <summary>The layouts that take part in conversion: one Latin, one Cyrillic (or
+    /// other non-Latin), plus Russian when it is on. Empty if there is no pair.</summary>
+    public static List<InputLanguage> ConversionSet() => ConversionSet(Active(), l => IsLatin(l.Hkl));
+
+    internal static List<InputLanguage> ConversionSet(List<InputLanguage> active, Func<InputLanguage, bool> isLatin)
+    {
+        var latin = active.FirstOrDefault(isLatin);
+        var main = active.FirstOrDefault(l => !isLatin(l) && !l.IsRussian);
+        var russian = active.FirstOrDefault(l => l.IsRussian);
+        var set = new List<InputLanguage>();
+        if (latin is null || (main ?? russian) is null) return set;
+        set.Add(latin);
+        if (main != null) set.Add(main);
+        if (russian != null) set.Add(russian);
+        return set;
+    }
+
     public static IntPtr CurrentHkl()
     {
         var hwnd = NativeMethods.GetForegroundWindow();
@@ -39,7 +64,6 @@ public static class LanguageManager
 
     public static InputLanguage? Current() => Enabled().FirstOrDefault(l => l.IsCurrent);
     public static InputLanguage? FirstEnglish() => Enabled().FirstOrDefault(l => l.IsEnglish);
-    public static InputLanguage? FirstNonEnglish() => Enabled().FirstOrDefault(l => !l.IsEnglish);
 
     /// <summary>Whether a layout types Latin letters (English, French, Spanish,
     /// German…) rather than a non-Latin script (Hebrew, Arabic, Cyrillic…).

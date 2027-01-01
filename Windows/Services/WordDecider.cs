@@ -143,12 +143,14 @@ public static class WordDecider
 
     private static readonly HashSet<string> EnSingles = new() { "a", "i" };
     private static readonly HashSet<string> UkSingles = new() { "в", "і", "у", "з", "а", "о", "я", "й", "и" };
+    private static readonly HashSet<string> RuSingles = new() { "в", "и", "у", "к", "с", "а", "о", "я", "ж", "б" };
     private static readonly HashSet<string> NoSingles = new();
 
     private static HashSet<string> SingleLetterWords(string lang) => Lang2(lang) switch
     {
         "en" => EnSingles,
         "uk" => UkSingles,
+        "ru" => RuSingles,
         _ => NoSingles,
     };
 
@@ -183,6 +185,8 @@ public static class SentenceRules
         "грн", "коп", "тис", "млн", "млрд", "дол", "див", "напр", "зв", "ін", "под", "ім",
         "проф", "доц", "акад", "канд", "пп", "пн", "вт", "ср", "чт", "пт", "сб", "нд",
         "кг", "км", "см", "мм", "хв", "сек", "год", "шт", "уп", "др", "англ", "укр", "лат",
+        // Russian (when switched on)
+        "г", "гг", "руб", "тыс", "ул", "стр", "им",
         // English
         "eg", "ie", "etc", "vs", "mr", "mrs", "ms", "dr", "st", "approx",
         "dept", "inc", "ltd", "co", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep",

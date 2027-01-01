@@ -39,22 +39,26 @@ public sealed class WordRanks : IWordRanks
     private Dictionary<string, int> Table(string lang)
     {
         lock (_lock)
+            if (_byLang.TryGetValue(lang, out var ready)) return ready;
+
+        // Parsed outside the lock: switching Russian on must not hold up the keyboard
+        // hook, which looks words up in the other lists meanwhile.
+        var t = new Dictionary<string, int>(StringComparer.Ordinal);
+        var lines = _loader(lang);
+        if (lines != null)
         {
-            if (_byLang.TryGetValue(lang, out var t)) return t;
-            t = new Dictionary<string, int>(StringComparer.Ordinal);
-            var lines = _loader(lang);
-            if (lines != null)
+            int rank = 0;
+            foreach (var raw in lines)
             {
-                int rank = 0;
-                foreach (var raw in lines)
-                {
-                    var w = raw.Trim();
-                    if (w.Length == 0) continue;
-                    rank++;
-                    t.TryAdd(WordDecider.Normalize(w), rank);
-                }
+                var w = raw.Trim();
+                if (w.Length == 0) continue;
+                rank++;
+                t.TryAdd(WordDecider.Normalize(w), rank);
             }
-            _byLang[lang] = t;
+        }
+        lock (_lock)
+        {
+            if (!_byLang.TryAdd(lang, t)) t = _byLang[lang];
             return t;
         }
     }

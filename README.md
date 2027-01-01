@@ -4,7 +4,7 @@
 
 Набрали `ghbdsn` замість «привіт» або `руддщ` замість «hello»? Програма помітить це, щойно ви натиснете пробіл, сама перепише слово правильними літерами й перемкне розкладку. Не треба стирати, перемикати мову і набирати заново.
 
-Для Windows 10 і 11, українська ↔ англійська. Безкоштовно.
+Для Windows 10 і 11, українська ↔ англійська. Російську можна ввімкнути в налаштуваннях, за замовчуванням вона вимкнена. Безкоштовно.
 
 **[⬇ Завантажити інсталятор](https://github.com/iEuegene/Bison-Switcher/releases/latest/download/BisonSwitcherSetup.exe)** · [portable-версія без встановлення](https://github.com/iEuegene/Bison-Switcher/releases/latest/download/BisonSwitcherPortable.exe)
 
