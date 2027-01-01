@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using Clipboard = System.Windows.Clipboard;
@@ -14,6 +15,17 @@ namespace Kright.Tests;
 /// report is "ok/FAIL, what, milliseconds until the text on screen was right".</summary>
 internal static class LiveTextCheck
 {
+    /// <summary>Clipboard history opens the clipboard for a moment after every change, and a read
+    /// that hits that moment throws. Only the read is repeated, whatever it finds counts.</summary>
+    private static string ClipboardText()
+    {
+        for (int i = 0; ; i++)
+        {
+            try { return Clipboard.GetText(); }
+            catch (COMException) when (i < 20) { Thread.Sleep(25); }
+        }
+    }
+
     public static async Task<string> RunAsync()
     {
         NativeMethods.LoadKeyboardLayout("00000422", 0);
@@ -91,7 +103,7 @@ internal static class LiveTextCheck
         await Step("case, two lines 1", CaretWordFixer.ChangeCaseAsync, "Один\r\nДва");
         await Step("case, two lines 2", CaretWordFixer.ChangeCaseAsync, "ОДИН\r\nДВА");
 
-        string now = Clipboard.GetText();
+        string now = ClipboardText();
         bool kept = now == "clipboard of the user";
         log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back" + (kept ? "" : $" [{now}] formats: {string.Join(", ", Clipboard.GetDataObject()?.GetFormats(false) ?? Array.Empty<string>())}"));
 
@@ -106,7 +118,7 @@ internal static class LiveTextCheck
             bool ok = await CaretWordFixer.FixAsync();
             await Task.Delay(20);
             if (ok ? box.Text != "один привіт" : box.Text != "один ghbdsn") wrong++;
-            now = Clipboard.GetText();
+            now = ClipboardText();
             if (now != $"user text {i}") { lost++; if (firstLoss == "") firstLoss = $" first: #{i} ok={ok} [{now}]"; }
         }
         log.AppendLine($"{(lost == 0 && wrong == 0 ? "ok" : "FAIL")}  40 in a row: clipboard lost {lost}, text wrong {wrong}{firstLoss}");
@@ -133,14 +145,14 @@ internal static class LiveTextCheck
             free.Set();
             holder.Join();
             await Task.Delay(100);
-            kept = !did && box.Text == "один ghbdsn" && Clipboard.GetText() == "clipboard of the user";
-            log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard held by another program: {ms} ms, did={did} [{box.Text}] [{Clipboard.GetText()}]");
+            kept = !did && box.Text == "один ghbdsn" && ClipboardText() == "clipboard of the user";
+            log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard held by another program: {ms} ms, did={did} [{box.Text}] [{ClipboardText()}]");
         }
 
         Clipboard.SetText("«Київ» \u2014 https://a.ua/?utm_source=x");
         Put("", 0, 0);
         await Step("clean paste", () => CaretWordFixer.CleanPasteAsync(false), "\"Київ\" \u2013 https://a.ua/");
-        kept = Clipboard.GetText().StartsWith('«');
+        kept = ClipboardText().StartsWith('«');
         log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back after the clean paste");
 
         Clipboard.SetText("Перший рядок абзацу з документа пере-\r\nвірка тексту і другий рядок тут.");
@@ -164,7 +176,7 @@ internal static class LiveTextCheck
             await Task.Delay(5);
             return await CaretWordFixer.CleanPasteAsync(false) && await fix;
         }, "привіт" + lines + " ");
-        kept = Clipboard.GetText() == lines;
+        kept = ClipboardText() == lines;
         log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back after joining");
         w.Close();
         return log.ToString();
