@@ -40,6 +40,10 @@ jobs:
           BS_SHOTS: ${{ github.workspace }}/shots
         run: dotnet test Tests/Kright.Tests.csproj -c Release --nologo
 
+      - name: Hotkeys on a real text box
+        if: always()
+        run: Get-Content "${{ github.workspace }}/shots/hotkeys.txt" -Encoding utf8
+
       - name: Screenshots of every page
         if: always()
         uses: actions/upload-artifact@v4

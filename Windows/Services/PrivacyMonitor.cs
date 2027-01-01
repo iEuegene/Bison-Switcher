@@ -26,14 +26,20 @@ public sealed class PrivacyMonitor
     public void Stop() => _timer.Stop();
 
     private bool _polling;
+    private int _silent;
 
     private async void Tick()
     {
         if (_polling) return; // the focused app is still answering the previous poll
         _polling = true;
-        bool s;
-        try { s = (await FocusInspector.PollAsync())?.IsPassword ?? false; }
+        FocusedField? field;
+        try { field = await FocusInspector.PollAsync(); }
         finally { _polling = false; }
+        // One failed poll doesn't mean the password field is gone: stay blind until
+        // another field answers, or until a few polls in a row say nothing.
+        if (field is null && Sensitive && ++_silent < 4) return;
+        _silent = 0;
+        bool s = field?.IsPassword ?? false;
         if (s == Sensitive) return;
         Sensitive = s;
         SensitiveChanged?.Invoke(s);

@@ -55,12 +55,45 @@ public static class LanguageManager
         return set;
     }
 
+    /// <summary>Layout of the field being typed into. Each thread has its own layout,
+    /// and in Windows 11 Notepad and Store apps the field lives on another thread than
+    /// the window, so the focused control is asked first.</summary>
     public static IntPtr CurrentHkl()
     {
         var hwnd = NativeMethods.GetForegroundWindow();
-        uint thread = NativeMethods.GetWindowThreadProcessId(hwnd, out _);
-        return NativeMethods.GetKeyboardLayout(thread);
+        if (FocusedWindow() is var focus && focus != IntPtr.Zero)
+        {
+            var hkl = HklOf(focus);
+            if (hkl != IntPtr.Zero) return hkl;
+        }
+        var own = HklOf(hwnd);
+        if (own != IntPtr.Zero) return own;
+        // Classic consoles report no layout; the input belongs to their IME window.
+        var ime = NativeMethods.ImmGetDefaultIMEWnd(hwnd);
+        return ime == IntPtr.Zero ? IntPtr.Zero : HklOf(ime);
     }
+
+    private static IntPtr HklOf(IntPtr hwnd)
+    {
+        uint thread = NativeMethods.GetWindowThreadProcessId(hwnd, out _);
+        return thread == 0 ? IntPtr.Zero : NativeMethods.GetKeyboardLayout(thread);
+    }
+
+    /// <summary>The control with keyboard focus in the foreground app, or zero.</summary>
+    public static IntPtr FocusedWindow()
+    {
+        var info = new NativeMethods.GUITHREADINFO
+        {
+            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.GUITHREADINFO>(),
+        };
+        return NativeMethods.GetGUIThreadInfo(0, ref info) ? info.hwndFocus : IntPtr.Zero;
+    }
+
+    private static long _switchedAt = long.MinValue / 2;
+
+    /// <summary>BS itself has just asked the app to change the layout. The app does it
+    /// a moment later, so for now the reported layout may still be the old one.</summary>
+    public static bool JustSwitched => Environment.TickCount64 - Interlocked.Read(ref _switchedAt) < 1000;
 
     public static InputLanguage? Current() => Enabled().FirstOrDefault(l => l.IsCurrent);
     public static InputLanguage? FirstEnglish() => Enabled().FirstOrDefault(l => l.IsEnglish);
@@ -121,7 +154,13 @@ public static class LanguageManager
     {
         var hwnd = NativeMethods.GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return;
+        Interlocked.Exchange(ref _switchedAt, Environment.TickCount64);
         NativeMethods.PostMessage(hwnd, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+        // The field may run on its own thread with its own layout: ask it as well.
+        var focus = FocusedWindow();
+        if (focus != IntPtr.Zero && focus != hwnd &&
+            NativeMethods.GetWindowThreadProcessId(focus, out _) != NativeMethods.GetWindowThreadProcessId(hwnd, out _))
+            NativeMethods.PostMessage(focus, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
     }
 
     public static void SwitchToNext()

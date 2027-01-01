@@ -27,6 +27,8 @@ public partial class App : Application
     private const string Ed25519PublicKey = "uywCRbRonAfBNWIj9q2C6O7OtW4pBCinuktq094zyc4=";
 
     public static HotkeyManager Hotkey { get; private set; } = null!;
+    public static HotkeyManager PasteHotkey { get; private set; } = null!;
+    public static HotkeyManager CaseHotkey { get; private set; } = null!;
     public static FocusLanguageEnforcer Enforcer { get; private set; } = null!;
     public static AppLanguageEnforcer AppEnforcer { get; private set; } = null!;
     public static ContactLanguageEnforcer ContactEnforcer { get; private set; } = null!;
@@ -62,8 +64,15 @@ public partial class App : Application
             GibberishDetector.Supports("en");
         });
 
-        Hotkey = new HotkeyManager();
+        Hotkey = new HotkeyManager(_ => true, s => (s.HotkeyModifiers, s.HotkeyVk),
+            (s, m, vk) => (s.HotkeyModifiers, s.HotkeyVk) = (m, vk));
         Hotkey.Triggered += FixFocusedLayout;
+        PasteHotkey = new HotkeyManager(s => s.CleanPasteEnabled, s => (s.CleanPasteModifiers, s.CleanPasteVk),
+            (s, m, vk) => (s.CleanPasteModifiers, s.CleanPasteVk) = (m, vk));
+        PasteHotkey.Triggered += CleanPaste;
+        CaseHotkey = new HotkeyManager(s => s.CaseEnabled, s => (s.CaseModifiers, s.CaseVk),
+            (s, m, vk) => (s.CaseModifiers, s.CaseVk) = (m, vk));
+        CaseHotkey.Triggered += ChangeCase;
 
         Enforcer = new FocusLanguageEnforcer();
         Enforcer.StartIfEnabled();
@@ -78,10 +87,15 @@ public partial class App : Application
         Scroller.Start();
 
         AutoFix = new AutoFixEngine();
+        AutoFix.DoubleShift += FixFocusedLayout;
         AutoFix.Start();
         AutoFix.Undone += word => ShowInfoBalloon("Більше не виправлятиму",
             $"\"{word}\" додано в \"Не виправляти\". Прибрати можна на сторінці \"Словник\".");
         AppEnforcer.ForegroundChanged += AutoFix.FocusMoved;
+        AppEnforcer.ForegroundChanged += AutoFix.RequestCapsSync;
+        // Keys pressed on the lock screen never reach the hook, and sleep may drop it.
+        Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         AutoFix.StateChanged += () => { if (_autoFixItem != null) _autoFixItem.Checked = AutoFix.Enabled; };
 
         SetupTray();
@@ -139,6 +153,19 @@ public partial class App : Application
         _tray.BalloonTipText = text;
         _tray.BalloonTipIcon = ToolTipIcon.None;
         _tray.ShowBalloonTip(4000);
+    }
+
+    private static void OnSessionSwitch(object s, Microsoft.Win32.SessionSwitchEventArgs e)
+    {
+        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionUnlock
+                     or Microsoft.Win32.SessionSwitchReason.ConsoleConnect
+                     or Microsoft.Win32.SessionSwitchReason.RemoteConnect)
+            AutoFix?.RequestRehook();
+    }
+
+    private static void OnPowerModeChanged(object s, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume) AutoFix?.RequestRehook();
     }
 
     private bool _balloonIsUpdate;
@@ -219,6 +246,7 @@ public partial class App : Application
         menu.Items.Add(_autoFixItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Налаштування", null, (_, _) => ShowWindow(tab: 1));
+        menu.Items.Add("Довідка", null, (_, _) => ShowWindow(tab: 4));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Вийти з Bison Switcher", null, (_, _) => Shutdown());
 
@@ -264,21 +292,49 @@ public partial class App : Application
         // Blind mode: never read or touch a password field.
         if (Privacy?.Sensitive == true) { SystemSounds.Beep.Play(); return; }
 
-        // The caret was moved (mouse, arrows) or the text was typed earlier: convert
-        // only the word right before the caret, never the whole field.
+        // Something is selected, or the caret was moved (mouse, arrows), or the text was
+        // typed earlier: convert the selection or else the word right before the caret,
+        // never the whole field.
         AutoFix.Reset();
         if (CaretWordFixer.ForegroundIsConsole())
         {
             FixConsoleLastWord();
             return;
         }
+        // Selecting to the line start would select cells, and Backspace would wipe one.
+        if (CaretWordFixer.ForegroundIsSpreadsheet()) { SystemSounds.Beep.Play(); return; }
         _ = FixWordAtCaretAsync();
     }
 
-    private static async Task FixWordAtCaretAsync()
+    private static Task FixWordAtCaretAsync() => OrBeep(CaretWordFixer.FixAsync);
+
+    /// <summary>Paste without formatting, tidied up (see <see cref="TextCleaner"/>).</summary>
+    private static void CleanPaste()
+    {
+        if (!CanTypeHere()) { SystemSounds.Beep.Play(); return; }
+        // A password goes in exactly as it is.
+        bool asIs = Privacy?.Sensitive == true;
+        _ = OrBeep(() => CaretWordFixer.CleanPasteAsync(asIs));
+    }
+
+    private static void ChangeCase()
+    {
+        if (!CanTypeHere() || Privacy?.Sensitive == true || CaretWordFixer.ForegroundIsConsole()
+            || CaretWordFixer.ForegroundIsSpreadsheet()) { SystemSounds.Beep.Play(); return; }
+        _ = OrBeep(CaretWordFixer.ChangeCaseAsync);
+    }
+
+    /// <summary>Windows drops input sent to an admin window by a normal program.</summary>
+    private static bool CanTypeHere()
+    {
+        AppEnforcer.RefreshCurrent();
+        return !AppEnforcer.CurrentIsElevated || Environment.IsPrivilegedProcess;
+    }
+
+    private static async Task OrBeep(Func<Task<bool>> action)
     {
         bool ok;
-        try { ok = await CaretWordFixer.FixAsync(); }
+        try { ok = await action(); }
         catch { ok = false; }
         if (!ok) SystemSounds.Beep.Play();
     }
@@ -301,11 +357,15 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         // Null-safe: a second instance shuts down before anything is created.
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         AutoFix?.Dispose();
         Scroller?.Dispose();
         Hotkey?.Dispose();
+        PasteHotkey?.Dispose();
+        CaseHotkey?.Dispose();
         AppEnforcer?.Dispose();
         ContactEnforcer?.Dispose();
         _sparkle?.Dispose();

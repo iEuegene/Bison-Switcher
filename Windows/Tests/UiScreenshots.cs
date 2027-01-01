@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using Kright.Native;
 using Kright.Services;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,6 +23,7 @@ public class UiScreenshots
         Directory.CreateDirectory(dir);
         Exception? error = null;
         int saved = 0;
+        string live = "";
 
         var thread = new Thread(() =>
         {
@@ -38,13 +40,12 @@ public class UiScreenshots
                         .Invoke(app, new object[] { 0 });
                     var w = app.Windows.OfType<MainWindow>().Single();
                     w.Activate();
-                    foreach (var page in new[] { "Overview", "AutoFix", "Dict", "Apps", "Layout", "Scroll", "System", "Detect" })
+                    foreach (var page in new[] { "Overview", "AutoFix", "Dict", "Apps", "Layout", "Text", "Scroll", "System", "Help", "Detect" })
                     {
                         ((System.Windows.Controls.RadioButton)w.FindName("Nav" + page)).IsChecked = true;
                         await Task.Delay(1200);
                         Save(w, Path.Combine(dir, page + ".png"));
-                        var sv = (System.Windows.Controls.ScrollViewer)w.FindName("Page" + page);
-                        if (sv.ScrollableHeight > 1)
+                        if (w.FindName("Page" + page) is System.Windows.Controls.ScrollViewer sv && sv.ScrollableHeight > 1)
                         {
                             sv.ScrollToEnd();
                             await Task.Delay(300);
@@ -60,6 +61,9 @@ public class UiScreenshots
                     AppSettings.Current.RussianEnabled = false;
                     using (var tray = TrayIcons.Normal.ToBitmap()) tray.Save(Path.Combine(dir, "tray.png"));
                     using (var tray = TrayIcons.Blind.ToBitmap()) tray.Save(Path.Combine(dir, "tray-password.png"));
+                    await CheckHelp(w, dir);
+                    live = await LiveTextCheck.RunAsync();
+                    File.WriteAllText(Path.Combine(dir, "hotkeys.txt"), live);
                     app.Shutdown();
                 }, DispatcherPriority.Background).Task.Unwrap().ContinueWith(t =>
                 {
@@ -75,7 +79,56 @@ public class UiScreenshots
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "the app did not finish");
         Assert.True(error is null, error?.ToString());
-        Assert.Equal(8, saved);
+        Assert.Equal(10, saved);
+        Assert.DoesNotContain("FAIL", live);
+    }
+
+    /// <summary>Clicks through the help the way a user would, at the smallest window size.</summary>
+    private static async Task CheckHelp(MainWindow w, string dir)
+    {
+        (w.Width, w.Height) = (w.MinWidth, w.MinHeight);
+        ((FrameworkElement)w.FindName("NavDetect")).Visibility = Visibility.Visible; // the fullest menu
+        var search = (System.Windows.Controls.TextBox)w.FindName("HelpSearch");
+        var list = (System.Windows.Controls.ListBox)w.FindName("HelpList");
+        var title = (System.Windows.Controls.TextBlock)w.FindName("HelpTitle");
+        string Title() => string.Concat(title.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text));
+
+        ((System.Windows.Controls.RadioButton)w.FindName("NavText")).IsChecked = true;
+        w.OpenHelp();
+        await Task.Delay(300);
+        Assert.Equal("Чиста вставка", Title()); // F1 on the "Текст" page
+        Save(w, Path.Combine(dir, "Help-small.png"));
+
+        // The whole menu is visible and doesn't run into the switch below it.
+        var root = (FrameworkElement)w.Content;
+        double Bottom(string name) { var el = (FrameworkElement)w.FindName(name); return el.TranslatePoint(new System.Windows.Point(0, el.ActualHeight), root).Y; }
+        var toggle = (FrameworkElement)w.FindName("SideState");
+        Assert.True(Bottom("NavDetect") < toggle.TranslatePoint(new System.Windows.Point(0, 0), root).Y - 20, "the menu is cut off");
+
+        // Every article opens, fits the width and has something in it.
+        var scroll = (System.Windows.Controls.ScrollViewer)w.FindName("HelpScroll");
+        foreach (var item in list.Items.OfType<System.Windows.Controls.ListBoxItem>().Where(i => i.Tag is HelpTopic).ToList())
+        {
+            list.SelectedItem = item;
+            w.UpdateLayout();
+            var t = (HelpTopic)item.Tag;
+            Assert.Equal(t.Title, Title());
+            var body = (System.Windows.Controls.StackPanel)w.FindName("HelpBody");
+            Assert.NotEmpty(body.Children);
+            Assert.True(body.ActualWidth > 250 && body.ActualWidth <= scroll.ViewportWidth, t.Id);
+        }
+
+        search.Text = "utm";
+        await Task.Delay(200);
+        Assert.Equal("Чиста вставка", Title());
+        Save(w, Path.Combine(dir, "Help-search.png"));
+        NativeMethods.LoadKeyboardLayout("00000422", 0);
+        search.Text = "gfhjkm"; // "пароль" in the wrong layout
+        Assert.NotEmpty(list.Items);
+        search.Text = "zzzz";
+        Assert.Empty(list.Items);
+        Assert.Equal(Visibility.Visible, ((FrameworkElement)w.FindName("HelpEmpty")).Visibility);
+        search.Text = "";
     }
 
     /// <summary>In memory only, nothing is saved to the settings file.</summary>

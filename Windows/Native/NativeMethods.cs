@@ -8,6 +8,20 @@ internal static class NativeMethods
 {
     // ---- Foreground window / threads ----
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GUITHREADINFO
+    {
+        public int cbSize;
+        public uint flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public RECT rcCaret;
+    }
+    /// <summary>Thread 0 = the foreground thread.</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO info);
+    [DllImport("imm32.dll")] public static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
 
@@ -57,7 +71,7 @@ internal static class NativeMethods
 
     // Mouse hook shares the LowLevelKeyboardProc signature (int, IntPtr, IntPtr).
     public const int WH_MOUSE_LL = 14;
-    public const int WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207,
+    public const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207,
                      WM_XBUTTONDOWN = 0x020B;
 
     /// <summary>KBDLLHOOKSTRUCT.flags bit: the event was injected (SendInput etc.).</summary>
@@ -152,8 +166,9 @@ internal static class NativeMethods
 
     public const int INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_KEYUP = 0x0002, KEYEVENTF_UNICODE = 0x0004, KEYEVENTF_EXTENDEDKEY = 0x0001;
-    public const int VK_HOME = 0x24, VK_RIGHT = 0x27, VK_C = 0x43;
+    public const int VK_HOME = 0x24, VK_RIGHT = 0x27, VK_C = 0x43, VK_V = 0x56, VK_Z = 0x5A;
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] public static extern IntPtr GetClipboardOwner();
     [DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr hWndNewOwner);
     [DllImport("user32.dll")] public static extern bool CloseClipboard();
     [DllImport("user32.dll")] public static extern IntPtr GetClipboardData(uint uFormat);

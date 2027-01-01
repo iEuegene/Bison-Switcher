@@ -19,6 +19,10 @@ public sealed class AppLanguageEnforcer : IDisposable
     /// practice means the same): input injected from Kright would be dropped.</summary>
     public bool CurrentIsElevated { get; private set; }
 
+    /// <summary>"game" or "remote" when typing here is not text for this computer
+    /// (see <see cref="AutoFixPause"/>), otherwise null.</summary>
+    public string? CurrentPause { get; private set; }
+
     /// <summary>Raised on every foreground-window change.</summary>
     public event Action? ForegroundChanged;
 
@@ -70,6 +74,7 @@ public sealed class AppLanguageEnforcer : IDisposable
         CurrentPid = pid;
         CurrentExePath = exePath;
         CurrentIsElevated = IsElevated(pid);
+        CurrentPause = AutoFixPause.For(exePath);
         ForegroundChanged?.Invoke();
 
         // Always track the last non-Kright foreground app (even when disabled)
@@ -103,6 +108,7 @@ public sealed class AppLanguageEnforcer : IDisposable
         CurrentPid = pid;
         CurrentExePath = GetProcessPath(pid);
         CurrentIsElevated = IsElevated(pid);
+        CurrentPause = AutoFixPause.For(CurrentExePath);
     }
 
     internal static bool IsElevated(uint pid)
