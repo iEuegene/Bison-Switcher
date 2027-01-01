@@ -25,7 +25,7 @@ public class UiScreenshots
         {
             try
             {
-                System.Windows.Application.ResourceAssembly = typeof(App).Assembly;
+                UseAppResources();
                 var app = new App();
                 app.InitializeComponent();
                 app.DispatcherUnhandledException += (_, e) => { error = e.Exception; e.Handled = true; app.Shutdown(); };
@@ -67,6 +67,16 @@ public class UiScreenshots
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "the app did not finish");
         Assert.True(error is null, error?.ToString());
         Assert.Equal(8, saved);
+    }
+
+    /// <summary>pack://application URIs (the fonts) look in the entry assembly, which
+    /// is the test host here, and WPF lets it be set only once.</summary>
+    private static void UseAppResources()
+    {
+        const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        var app = typeof(App).Assembly;
+        typeof(System.Windows.Application).GetField("_resourceAssembly", any)?.SetValue(null, app);
+        typeof(System.Windows.Navigation.BaseUriHelper).GetField("_resourceAssembly", any)?.SetValue(null, app);
     }
 
     private static void Save(Window w, string path)
