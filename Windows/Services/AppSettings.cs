@@ -11,6 +11,18 @@ public sealed class AppSettings
     // Default hotkey: Ctrl+Alt+K (avoids clobbering single-modifier shortcuts).
     public uint HotkeyModifiers { get; set; } = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT;
     public uint HotkeyVk { get; set; } = 0x4B; // 'K'
+    // Clean paste: Ctrl+Alt+Shift+V.
+    public bool CleanPasteEnabled { get; set; } = true;
+    public uint CleanPasteModifiers { get; set; } = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_SHIFT;
+    public uint CleanPasteVk { get; set; } = 0x56; // 'V'
+    /// <summary>Straight quotes and apostrophes, en dash instead of em dash.</summary>
+    public bool CleanPasteTypography { get; set; } = true;
+    /// <summary>Remove utm_*, gclid, fbclid… from links.</summary>
+    public bool CleanPasteTrackers { get; set; } = true;
+    // Letter case of the selection: Ctrl+Alt+U.
+    public bool CaseEnabled { get; set; } = true;
+    public uint CaseModifiers { get; set; } = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT;
+    public uint CaseVk { get; set; } = 0x55; // 'U'
     /// <summary>Two quick Shift taps do the same as the hotkey. Off by default.</summary>
     public bool DoubleShiftEnabled { get; set; } = false;
     // On by default: switch to English on email / URL / password fields.

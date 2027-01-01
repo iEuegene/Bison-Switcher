@@ -38,7 +38,7 @@ public class UiScreenshots
                         .Invoke(app, new object[] { 0 });
                     var w = app.Windows.OfType<MainWindow>().Single();
                     w.Activate();
-                    foreach (var page in new[] { "Overview", "AutoFix", "Dict", "Apps", "Layout", "Scroll", "System", "Detect" })
+                    foreach (var page in new[] { "Overview", "AutoFix", "Dict", "Apps", "Layout", "Text", "Scroll", "System", "Detect" })
                     {
                         ((System.Windows.Controls.RadioButton)w.FindName("Nav" + page)).IsChecked = true;
                         await Task.Delay(1200);

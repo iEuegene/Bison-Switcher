@@ -535,6 +535,8 @@
                                  Tag="M3,3 H8.5 V8.5 H3 Z M11.5,3 H17 V8.5 H11.5 Z M3,11.5 H8.5 V17 H3 Z M11.5,11.5 H17 V17 H11.5 Z"/>
                     <RadioButton x:Name="NavLayout" Style="{StaticResource NavItem}" Content="Розкладка" Checked="Nav_Checked"
                                  Tag="M2,5 H18 V15 H2 Z M5,8 H6 M9.5,8 H10.5 M14,8 H15 M6,12 H14"/>
+                    <RadioButton x:Name="NavText" Style="{StaticResource NavItem}" Content="Текст" Checked="Nav_Checked"
+                                 Tag="M4,4 H16 M10,4 V17 M7,17 H13"/>
                     <RadioButton x:Name="NavScroll" Style="{StaticResource NavItem}" Content="Прокрутка" Checked="Nav_Checked"
                                  Tag="M10,2 C13.5,2 15,4.5 15,7 V13 C15,15.5 13.5,18 10,18 C6.5,18 5,15.5 5,13 V7 C5,4.5 6.5,2 10,2 Z M10,6 V9"/>
                     <RadioButton x:Name="NavSystem" Style="{StaticResource NavItem}" Content="Система" Checked="Nav_Checked"
@@ -893,6 +895,82 @@
                                 <Button x:Name="AddContactButton" Style="{StaticResource Btn}" Content="+ Додати поточний чат Teams" Click="AddContactButton_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="AddContactStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </ContentControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== TEXT ===== -->
+            <ScrollViewer x:Name="PageText" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="32,0,22,12" MaxWidth="860">
+                    <TextBlock Style="{StaticResource H1}" Text="Текст"/>
+                    <TextBlock Style="{StaticResource Lead}" Text="Вставка без сміття і регістр виділеного."/>
+                    <ContentControl Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Чиста вставка"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Вставляє текст без форматування, подвійних і нерозривних пробілів. Буфер обміну не змінюється."/>
+                                </StackPanel>
+                                <CheckBox x:Name="CleanPasteCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Чиста вставка" Click="CleanPasteCheck_Click"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
+                                <Border Style="{StaticResource KeyCap}">
+                                    <TextBlock x:Name="PasteHotkeyText" Style="{StaticResource KeyText}"/>
+                                </Border>
+                                <Button x:Name="PasteRecordButton" Style="{StaticResource Btn}" Content="Змінити" Margin="10,0,0,0" Click="RecordButton_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="PasteHotkeyStatus" Style="{StaticResource Status}" Foreground="#FFB0A3" Visibility="Collapsed"/>
+                            <Border Style="{StaticResource Divider}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Прості лапки й короткі тире"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="«слово» → &quot;слово&quot;, довге тире → коротке. У JSON лапки не чіпаю."/>
+                                </StackPanel>
+                                <CheckBox x:Name="CleanTypographyCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Прості лапки й короткі тире" Click="CleanOption_Click"/>
+                            </Grid>
+                            <Border Style="{StaticResource Divider}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Прибирати мітки з посилань"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="utm, gclid, fbclid, srsltid. Решта параметрів лишається."/>
+                                </StackPanel>
+                                <CheckBox x:Name="CleanTrackersCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Прибирати мітки з посилань" Click="CleanOption_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource H2}" Text="Регістр виділеного"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Як у реченні → малими → ВЕЛИКИМИ, по колу. SEO та iPhone лишаються як є."/>
+                                </StackPanel>
+                                <CheckBox x:Name="CaseCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Регістр виділеного" Click="CaseCheck_Click"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
+                                <Border Style="{StaticResource KeyCap}">
+                                    <TextBlock x:Name="CaseHotkeyText" Style="{StaticResource KeyText}"/>
+                                </Border>
+                                <Button x:Name="CaseRecordButton" Style="{StaticResource Btn}" Content="Змінити" Margin="10,0,0,0" Click="RecordButton_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="CaseHotkeyStatus" Style="{StaticResource Status}" Foreground="#FFB0A3" Visibility="Collapsed"/>
                         </StackPanel>
                     </ContentControl>
                 </StackPanel>

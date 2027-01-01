@@ -13,6 +13,9 @@ public sealed class HotkeyManager : IDisposable
     private readonly System.Windows.Threading.DispatcherTimer _retry;
     public event Action? Triggered;
 
+    private readonly Func<AppSettings, bool> _enabled;
+    private readonly Action<AppSettings, uint, uint> _store;
+
     /// <summary>False while another app owns the combo; a timer keeps retrying, so
     /// closing that app (e.g. dotSwitcher on PageUp) frees it without a restart.</summary>
     public bool IsRegistered { get; private set; }
@@ -20,8 +23,11 @@ public sealed class HotkeyManager : IDisposable
     public uint Modifiers { get; private set; }   // MOD_* flags
     public uint VirtualKey { get; private set; }
 
-    public HotkeyManager()
+    public HotkeyManager(Func<AppSettings, bool> enabled, Func<AppSettings, (uint Mods, uint Vk)> load,
+                         Action<AppSettings, uint, uint> store)
     {
+        _enabled = enabled;
+        _store = store;
         // Message-only window (HWND_MESSAGE = -3).
         var p = new HwndSourceParameters("BisonSwitcherHotkey")
         {
@@ -34,8 +40,7 @@ public sealed class HotkeyManager : IDisposable
         _retry = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _retry.Tick += (_, _) => Register();
 
-        Modifiers = AppSettings.Current.HotkeyModifiers;
-        VirtualKey = AppSettings.Current.HotkeyVk;
+        (Modifiers, VirtualKey) = load(AppSettings.Current);
         Register();
     }
 
@@ -47,8 +52,7 @@ public sealed class HotkeyManager : IDisposable
     {
         Modifiers = modifiers;
         VirtualKey = vk;
-        AppSettings.Current.HotkeyModifiers = modifiers;
-        AppSettings.Current.HotkeyVk = vk;
+        _store(AppSettings.Current, modifiers, vk);
         AppSettings.Save();
         return Register();
     }
@@ -58,6 +62,7 @@ public sealed class HotkeyManager : IDisposable
     public bool Register()
     {
         NativeMethods.UnregisterHotKey(_source.Handle, HotkeyId);
+        if (!_enabled(AppSettings.Current)) { _retry.Stop(); return IsRegistered = true; } // switched off: nothing to report
         IsRegistered = NativeMethods.RegisterHotKey(_source.Handle, HotkeyId,
             Modifiers | NativeMethods.MOD_NOREPEAT, VirtualKey);
         if (IsRegistered) _retry.Stop(); else _retry.Start();

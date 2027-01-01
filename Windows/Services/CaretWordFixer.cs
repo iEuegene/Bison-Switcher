@@ -74,83 +74,123 @@ public static class CaretWordFixer
 
     private static int _busy;
 
-    /// <summary>UI thread. Returns false if nothing was converted. The work runs on
-    /// its own STA thread: clipboard calls wait for other apps.</summary>
+    /// <summary>UI thread. Returns false if nothing was converted.</summary>
     public static async Task<bool> FixAsync()
+    {
+        (string Word, string Converted)? learn = null;
+        bool ok = await RunAsync(() => Fix(out learn));
+        if (ok && learn is { } l) UserWords.LearnFromHotkey(l.Word, l.Converted);
+        return ok;
+    }
+
+    public static Task<bool> CleanPasteAsync(bool asIs) => RunAsync(() => CleanPaste(asIs));
+    public static Task<bool> ChangeCaseAsync() => RunAsync(ChangeCase);
+
+    /// <summary>The work runs on its own STA thread: clipboard calls wait for other apps.</summary>
+    private static async Task<bool> RunAsync(Func<bool> work)
     {
         // An impatient second press would take the copied line for the user's clipboard.
         if (Interlocked.Exchange(ref _busy, 1) == 1) return true;
         try
         {
-            var done = new TaskCompletionSource<(string Word, string Converted, bool Learn)?>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
-                try { done.SetResult(Fix()); }
+                try { done.SetResult(work()); }
                 catch (Exception e) { done.TrySetException(e); }
-            }) { IsBackground = true, Name = "Bison Switcher caret word" };
+            }) { IsBackground = true, Name = "Bison Switcher text" };
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
-
-            if (await done.Task is not { } r) return false;
-            if (r.Learn) UserWords.LearnFromHotkey(r.Word, r.Converted);
-            return true;
+            return await done.Task;
         }
         finally { Volatile.Write(ref _busy, 0); }
     }
 
-    private static (string, string, bool)? Fix()
+    /// <summary>Saves the clipboard, runs the work, puts the clipboard back. Saving goes first:
+    /// that time passes while the user is still letting go of the hotkey. False if the keys
+    /// stay down: they would turn Shift+Home into Ctrl+Shift+Home.</summary>
+    private static bool WithClipboard(Func<bool> work)
     {
-        // The hotkey's own modifiers would turn Shift+Home into Ctrl+Shift+Home.
-        var sw = Stopwatch.StartNew();
-        while (AnyModifierDown())
-        {
-            if (sw.ElapsedMilliseconds > 1500) return null;
-            Thread.Sleep(10);
-        }
-
-        if (TakeBack()) return ("", "", false);
-
-        var (selected, readOnly) = InspectSelection();
         var saved = SaveClipboard();
         uint seq = NativeMethods.GetClipboardSequenceNumber();
-
-        // With nothing selected most apps copy nothing, and this wait is the price of
-        // asking: short if UI Automation already said there is no selection.
-        string? text = Copy(selected switch { true => 500, false => 60, _ => 200 });
-        bool isSelection = text is { Length: > 0 } && (selected == true || !IsWholeLineCopy(text));
-        if (isSelection || selected == true)
-        {
-            // Text on a web page can be selected but not edited, and keys typed there are
-            // the site's shortcuts.
-            try { return isSelection && !readOnly && ReplaceSelection(text!) ? ("", "", false) : null; }
-            finally
-            {
-                if (NativeMethods.GetClipboardSequenceNumber() != seq) RestoreClipboard(saved);
-            }
-        }
-
-        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
-        string? line = Copy(500);
-
-        // The line is selected on screen right now, and any key typed over it would
-        // wipe it. So finish with the text first; the clipboard, which may be held
-        // by another app for seconds, is put back after that.
-        try { return Replace(line ?? ""); }
+        if (!KeysReleased()) return false;
+        try { return work(); }
         finally
         {
             if (NativeMethods.GetClipboardSequenceNumber() != seq) RestoreClipboard(saved);
         }
     }
 
+    private static bool KeysReleased()
+    {
+        var sw = Stopwatch.StartNew();
+        while (AnyModifierDown())
+        {
+            if (sw.ElapsedMilliseconds > 1500) return false;
+            Thread.Sleep(5);
+        }
+        return true;
+    }
+
+    private static bool Fix(out (string, string)? learn)
+    {
+        (string, string)? word = null;
+        _case = null;
+        bool ok;
+        if (_done is { } d && StillThere(d.Window, d.Activity)) ok = KeysReleased() && TakeBack(d);
+        else
+        {
+            // Nothing can be selected after plain typing or a plain click: don't ask.
+            bool ask = App.AutoFix.SelectionPossible;
+            var state = ask ? InspectSelection() : null;
+            _done = null;
+            ok = WithClipboard(() =>
+            {
+                if (state != null)
+                {
+                    string? text = CopySelection(state, out bool stop);
+                    if (stop) return false;
+                    if (text != null) return ReplaceSelection(text);
+                }
+                KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
+                // The line is selected on screen now, and any key typed over it would wipe it,
+                // so the text is finished before the clipboard is put back.
+                word = Replace(Copy(500) ?? "");
+                return word != null;
+            });
+        }
+        learn = word;
+        return ok;
+    }
+
+    /// <summary>Same window, and the user has pressed and clicked nothing since.</summary>
+    private static bool StillThere(IntPtr window, int activity) =>
+        window == NativeMethods.GetForegroundWindow() && activity == App.AutoFix.Activity;
+
+    /// <summary>The selected text, or null if nothing is selected. <paramref name="stop"/>:
+    /// there is a selection, but it can't be read or edited, so leave everything alone.</summary>
+    private static string? CopySelection(Task<(bool? Selected, bool ReadOnly)> state, out bool stop)
+    {
+        // With nothing selected most apps copy nothing, so waiting is the price of asking:
+        // shorter once UI Automation says there is no selection, longer if there is one.
+        string? text = Copy(200, () => state.IsCompleted ? state.Result.Selected switch { true => 500, false => 60, _ => 200 } : 200);
+        bool known = state.Wait(text is null ? 0 : 150);
+        bool? selected = known ? state.Result.Selected : null;
+        bool found = text is { Length: > 0 } && (selected == true || !IsWholeLineCopy(text));
+        // Text on a web page can be selected but not edited, and keys typed there are the
+        // site's shortcuts.
+        stop = found ? known && state.Result.ReadOnly : selected == true;
+        return found && !stop ? text : null;
+    }
+
     /// <summary>Ctrl+C, then the text it put on the clipboard; null if there was none in time.
     /// The target app copies asynchronously.</summary>
-    private static string? Copy(int waitMs)
+    private static string? Copy(int waitMs, Func<int>? adjust = null)
     {
         uint seq = NativeMethods.GetClipboardSequenceNumber();
         KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_C, false, (ushort)NativeMethods.VK_CONTROL);
         var sw = Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < waitMs)
+        while (sw.ElapsedMilliseconds < (adjust?.Invoke() ?? waitMs))
         {
             Thread.Sleep(5);
             if (NativeMethods.GetClipboardSequenceNumber() != seq && ReadClipboardText() is { } t) return t;
@@ -164,10 +204,9 @@ public static class CaretWordFixer
         text.EndsWith('\n') && text.IndexOf('\n') == text.Length - 1;
 
     /// <summary>Whether the focused field has selected text (null = can't tell) and whether it
-    /// is known to be read-only. A busy app must not hold the hotkey, hence the time limit.</summary>
-    private static (bool? Selected, bool ReadOnly) InspectSelection()
-    {
-        var ask = Task.Run<(bool?, bool)>(() =>
+    /// is known to be read-only. Runs aside: a busy app must not hold the hotkey.</summary>
+    private static Task<(bool? Selected, bool ReadOnly)> InspectSelection() =>
+        Task.Run<(bool? Selected, bool ReadOnly)>(() =>
         {
             try
             {
@@ -181,8 +220,6 @@ public static class CaretWordFixer
             }
             catch { return (null, false); }
         });
-        return ask.Wait(250) ? ask.Result : (null, false);
-    }
 
     /// <summary>The last converted selection, so that a second press puts it back.</summary>
     private sealed record Done(string Before, string After, bool Pasted, IntPtr Window, int Activity,
@@ -202,19 +239,21 @@ public static class CaretWordFixer
         var from = LanguageManager.CurrentHkl();
         // A typed line break would send the message in a chat, and a typed tab would leave
         // the field; such text is pasted.
-        bool paste = text.Length > MaxTyped || text.Any(c => char.IsControl(c) || char.IsSurrogate(c));
+        bool paste = NeedsPaste(text);
         if (paste ? !Paste(done.Text) : !KeystrokeReplacer.SendReplacement(0, done.Text)) return false;
+        App.AutoFix.SelectionReplaced();
         if (done.ToHkl != IntPtr.Zero) LanguageManager.Switch(done.ToHkl);
         _done = new Done(text, done.Text, paste, NativeMethods.GetForegroundWindow(), App.AutoFix.Activity, from, done.ToHkl);
         return true;
     }
 
+    private static bool NeedsPaste(string text) =>
+        text.Length > MaxTyped || text.Any(c => char.IsControl(c) || char.IsSurrogate(c));
+
     /// <summary>The hotkey again right after a selection was converted: put the text back.</summary>
-    private static bool TakeBack()
+    private static bool TakeBack(Done d)
     {
-        var d = _done;
         _done = null;
-        if (d is null || d.Window != NativeMethods.GetForegroundWindow() || d.Activity != App.AutoFix.Activity) return false;
         if (d.Pasted)
             KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_Z, false, (ushort)NativeMethods.VK_CONTROL);
         else
@@ -224,6 +263,68 @@ public static class CaretWordFixer
         }
         if (d.FromHkl != IntPtr.Zero) LanguageManager.Switch(d.FromHkl);
         return true;
+    }
+
+    // ---- letter case ----
+
+    /// <summary>The selection whose case is being changed and which form is on screen.</summary>
+    private sealed record Cased(string Original, IReadOnlyList<string> Forms, int Shown, IntPtr Window, int Activity);
+    private static Cased? _case;
+
+    private static bool ChangeCase()
+    {
+        _done = null;
+        var c = _case;
+        _case = null;
+        if (c != null && StillThere(c.Window, c.Activity))
+        {
+            int next = (c.Shown + 1) % c.Forms.Count;
+            bool ok = NeedsPaste(c.Original)
+                ? WithClipboard(() =>
+                {
+                    // Undoing the last paste selects the original again. Make sure it did
+                    // before pasting the next form over it.
+                    KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_Z, false, (ushort)NativeMethods.VK_CONTROL);
+                    return SameText(Copy(300), c.Original) && Paste(c.Forms[next]);
+                })
+                : KeysReleased() && KeystrokeReplacer.SendReplacement(c.Forms[c.Shown].Length, c.Forms[next]);
+            if (ok) _case = c with { Shown = next };
+            return ok;
+        }
+
+        if (!App.AutoFix.SelectionPossible) return false;
+        var state = InspectSelection();
+        return WithClipboard(() =>
+        {
+            if (CopySelection(state, out _) is not { } text || text.Length > SelectionConverter.MaxLength) return false;
+            var forms = CaseCycle.Forms(text);
+            if (forms.Count < 2) return false; // no letters
+            if (NeedsPaste(text) ? !Paste(forms[0]) : !KeystrokeReplacer.SendReplacement(0, forms[0])) return false;
+            App.AutoFix.Reset();
+            App.AutoFix.SelectionReplaced();
+            _case = new Cased(text, forms, 0, NativeMethods.GetForegroundWindow(), App.AutoFix.Activity);
+            return true;
+        });
+    }
+
+    private static bool SameText(string? a, string b) =>
+        a != null && a.Replace("\r\n", "\n").Trim() == b.Replace("\r\n", "\n").Trim();
+
+    // ---- clean paste ----
+
+    private static bool CleanPaste(bool asIs)
+    {
+        string? text = null;
+        for (int i = 0; i < 10 && text is null; i++) // another program may hold the clipboard
+        {
+            if (i > 0) Thread.Sleep(10);
+            text = ReadClipboardText();
+        }
+        if (string.IsNullOrEmpty(text)) return false; // a picture, files or nothing
+        var s = AppSettings.Current;
+        string clean = asIs ? text : TextCleaner.Clean(text, s.CleanPasteTypography, s.CleanPasteTrackers);
+        if (clean.Length == 0) return false;
+        return WithClipboard(() => Paste(clean));
     }
 
     /// <summary>The caller puts the user's clipboard back afterwards.</summary>
@@ -241,7 +342,7 @@ public static class CaretWordFixer
     }
 
     /// <summary>Drops the selection and retypes the last word of the line.</summary>
-    private static (string, string, bool)? Replace(string line)
+    private static (string, string)? Replace(string line)
     {
         // Shift+Home selects one line, but some apps copy it with a line break.
         int nl = line.LastIndexOfAny(new[] { '\r', '\n' });
@@ -256,7 +357,7 @@ public static class CaretWordFixer
 
         KeystrokeReplacer.CollapseAndReplace(word.Length + trailing.Length, s.Converted + trailing);
         if (s.ToHkl != IntPtr.Zero) LanguageManager.Switch(s.ToHkl);
-        return (word, s.Converted, true);
+        return (word, s.Converted);
     }
 
     private static bool AnyModifierDown()

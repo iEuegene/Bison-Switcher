@@ -22,7 +22,10 @@ namespace Kright;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _timer;
-    private bool _recording;
+    /// <summary>The hotkey being recorded, or null.</summary>
+    private HotkeyRow? _recording;
+    private sealed record HotkeyRow(HotkeyManager Hotkey, TextBlock Text, System.Windows.Controls.Button Button, TextBlock Status);
+    private HotkeyRow[] _hotkeys = Array.Empty<HotkeyRow>();
     private bool _loading = true;
     private LayoutSuggestion? _suggestion;
     private DispatcherTimer? _statusTimer, _contactStatusTimer, _excludeStatusTimer, _scrollExcludeTimer, _adminTimer;
@@ -48,6 +51,7 @@ public partial class MainWindow : Window
             [NavDict] = PageDict,
             [NavApps] = PageApps,
             [NavLayout] = PageLayout,
+            [NavText] = PageText,
             [NavScroll] = PageScroll,
             [NavSystem] = PageSystem,
             [NavDetect] = PageDetect,
@@ -59,8 +63,18 @@ public partial class MainWindow : Window
 
         try { Icon = ToImageSource(TrayIcons.Normal); } catch { }
 
+        _hotkeys = new HotkeyRow[]
+        {
+            new(App.Hotkey, HotkeyText, RecordButton, HotkeyStatus),
+            new(App.PasteHotkey, PasteHotkeyText, PasteRecordButton, PasteHotkeyStatus),
+            new(App.CaseHotkey, CaseHotkeyText, CaseRecordButton, CaseHotkeyStatus),
+        };
+        CleanPasteCheck.IsChecked = AppSettings.Current.CleanPasteEnabled;
+        CleanTypographyCheck.IsChecked = AppSettings.Current.CleanPasteTypography;
+        CleanTrackersCheck.IsChecked = AppSettings.Current.CleanPasteTrackers;
+        CaseCheck.IsChecked = AppSettings.Current.CaseEnabled;
         RefreshHotkeyStatus();
-        IsVisibleChanged += (_, _) => { if (IsVisible && !_recording) RefreshHotkeyStatus(); };
+        IsVisibleChanged += (_, _) => { if (IsVisible && _recording is null) RefreshHotkeyStatus(); };
         AutoLangCheck.IsChecked = App.Enforcer.Enabled;
         AddressBarCheck.IsChecked = App.Enforcer.AddressBarEnabled;
         DoubleShiftCheck.IsChecked = AppSettings.Current.DoubleShiftEnabled;
@@ -528,14 +542,41 @@ public partial class MainWindow : Window
 
     private void RecordButton_Click(object sender, RoutedEventArgs e)
     {
-        _recording = !_recording;
-        RecordButton.Content = _recording ? "Натисніть клавіші… (Esc скасує)" : "Змінити";
-        HotkeyText.Text = _recording ? "…" : App.Hotkey.DisplayString;
+        var row = _hotkeys.First(h => h.Button == sender);
+        bool start = _recording != row;
+        StopRecording();
+        if (!start) return;
+        _recording = row;
+        row.Button.Content = "Натисніть клавіші… (Esc скасує)";
+        row.Text.Text = "…";
+    }
+
+    private void CleanPasteCheck_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.CleanPasteEnabled = CleanPasteCheck.IsChecked == true;
+        AppSettings.Save();
+        App.PasteHotkey.Register();
+        RefreshHotkeyStatus();
+    }
+
+    private void CleanOption_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.CleanPasteTypography = CleanTypographyCheck.IsChecked == true;
+        AppSettings.Current.CleanPasteTrackers = CleanTrackersCheck.IsChecked == true;
+        AppSettings.Save();
+    }
+
+    private void CaseCheck_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.CaseEnabled = CaseCheck.IsChecked == true;
+        AppSettings.Save();
+        App.CaseHotkey.Register();
+        RefreshHotkeyStatus();
     }
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
-        if (!_recording) { base.OnPreviewKeyDown(e); return; }
+        if (_recording is not { } row) { base.OnPreviewKeyDown(e); return; }
         e.Handled = true;
 
         // With Alt held the key arrives as Key.System; the real key is in SystemKey.
@@ -554,22 +595,29 @@ public partial class MainWindow : Window
         // Letters, digits, Space… need a modifier; PageUp, Insert, Pause, F-keys may go alone.
         if (fs == 0 && !HotkeyManager.AllowsNoModifier(vk)) return;
 
-        App.Hotkey.Update(fs, vk);
+        row.Hotkey.Update(fs, vk);
         StopRecording();
     }
 
     private void RefreshHotkeyStatus()
     {
-        HotkeyText.Text = OvHotkey.Text = App.Hotkey.DisplayString;
-        HotkeyStatus.Visibility = App.Hotkey.IsRegistered ? Visibility.Collapsed : Visibility.Visible;
-        HotkeyStatus.Text = $"{App.Hotkey.DisplayString} зараз зайнята іншою програмою (наприклад, dotSwitcher). " +
-                            "Закрийте її, і BS підхопить клавішу сам за кілька секунд.";
+        OvHotkey.Text = App.Hotkey.DisplayString;
+        foreach (var h in _hotkeys)
+        {
+            string keys = h.Hotkey.DisplayString;
+            h.Text.Text = keys;
+            h.Status.Visibility = h.Hotkey.IsRegistered ? Visibility.Collapsed : Visibility.Visible;
+            h.Status.Text = _hotkeys.Any(o => o != h && o.Hotkey.DisplayString == keys)
+                ? $"{keys} вже зайнята іншою дією BS. Виберіть іншу комбінацію."
+                : $"{keys} зараз зайнята іншою програмою (наприклад, dotSwitcher). " +
+                  "Закрийте її, і BS підхопить клавішу сам за кілька секунд.";
+        }
     }
 
     private void StopRecording()
     {
-        _recording = false;
-        RecordButton.Content = "Змінити";
+        if (_recording is { } row) row.Button.Content = "Змінити";
+        _recording = null;
         RefreshHotkeyStatus();
         RefreshUndoHint();
     }

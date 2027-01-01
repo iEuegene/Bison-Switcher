@@ -55,6 +55,7 @@ public sealed class AutoFixEngine : IDisposable
     private bool _mixed;        // ...because the layout was changed in the middle of it
     private IntPtr _wordHkl;    // layout the current word is being typed in
     private readonly DoubleTap _doubleShift = new();
+    private readonly SelectionGuess _selection = new();
     private int _activity;
     private PrevWord? _prev;    // previous short word, for "z ghbdsn" → "я привіт"
     private char _lastChar;     // last printable character typed (current layout)
@@ -78,6 +79,16 @@ public sealed class AutoFixEngine : IDisposable
 
     /// <summary>Two quick Shift taps, if switched on. Raised on the UI thread.</summary>
     public event Action? DoubleShift;
+
+    /// <summary>False when the user's last action rules a selection out, so the hotkey doesn't
+    /// have to ask the app. One click in the address bar selects it whole.</summary>
+    public bool SelectionPossible
+    {
+        get { lock (_gate) return _selection.Possible || App.Enforcer?.LastGuess == FocusedField.AddressBarKind; }
+    }
+
+    /// <summary>BS has just typed or pasted over the selection.</summary>
+    public void SelectionReplaced() { lock (_gate) _selection.Gone(); }
 
     /// <summary>Grows with every key and click of the user, the hotkey aside. The same number
     /// later means nothing has happened in between.</summary>
@@ -354,6 +365,16 @@ public sealed class AutoFixEngine : IDisposable
                 catch { /* never let an exception escape into the hook chain */ }
                 return NativeMethods.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
             }
+            if (msg is NativeMethods.WM_LBUTTONDOWN or NativeMethods.WM_LBUTTONUP)
+            {
+                var m = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
+                bool shift = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0;
+                lock (_gate)
+                {
+                    if (msg == NativeMethods.WM_LBUTTONDOWN) _selection.MouseDown(m.pt.X, m.pt.Y, m.time, shift);
+                    else _selection.MouseUp(m.pt.X, m.pt.Y);
+                }
+            }
             // A click usually moves the caret.
             if (msg is NativeMethods.WM_LBUTTONDOWN or NativeMethods.WM_RBUTTONDOWN
                     or NativeMethods.WM_MBUTTONDOWN or NativeMethods.WM_XBUTTONDOWN)
@@ -399,7 +420,7 @@ public sealed class AutoFixEngine : IDisposable
         // what we have in the buffer no longer matches the screen: drop it.
         if ((k.flags & NativeMethods.LLKHF_INJECTED) != 0)
         {
-            if (down && !IsOwnMarker(k.dwExtraInfo) && EditsText(vk)) MarkDirtyLocked();
+            if (down && !IsOwnMarker(k.dwExtraInfo) && EditsText(vk)) { MarkDirtyLocked(); _selection.Unknown(); }
             return false;
         }
 
@@ -447,10 +468,12 @@ public sealed class AutoFixEngine : IDisposable
         // FixFocusedLayout resets the word buffer itself.
         if (IsHotkeyKey(vk)) return false;
         Interlocked.Increment(ref _activity);
+        bool shortcut = msg == NativeMethods.WM_SYSKEYDOWN || ModifierHeld();
+        _selection.Key(vk, _shift, shortcut);
 
         // Shortcuts (Ctrl+V, Alt+Tab, AltGr letters…) change text in ways we can't
         // track: drop the word and wait for the next clean boundary.
-        if (msg == NativeMethods.WM_SYSKEYDOWN || ModifierHeld())
+        if (shortcut)
         {
             OnShortcut(vk, WinHeld());
             return false;
@@ -564,17 +587,20 @@ public sealed class AutoFixEngine : IDisposable
             or (>= 0x20 and <= 0x28) or (>= 0x30 and <= 0x5A) or (>= 0x60 and <= 0x6F) or 0xE7
         || IsWordKey((uint)vk);
 
-    /// <summary>This key-down is the manual-fix hotkey (its key with exactly its modifiers).</summary>
+    /// <summary>This key-down is the manual-fix or the letter-case hotkey (its key with exactly
+    /// its modifiers): pressed again, either goes on from its own last result.</summary>
     private static bool IsHotkeyKey(int vk)
     {
         var s = AppSettings.Current;
-        if ((uint)vk != s.HotkeyVk) return false;
+        bool main = (uint)vk == s.HotkeyVk, letterCase = s.CaseEnabled && (uint)vk == s.CaseVk;
+        if (!main && !letterCase) return false;
         static bool D(int k) => (NativeMethods.GetAsyncKeyState(k) & 0x8000) != 0;
         uint held = (D(NativeMethods.VK_CONTROL) ? NativeMethods.MOD_CONTROL : 0)
                   | (D(NativeMethods.VK_MENU) ? NativeMethods.MOD_ALT : 0)
                   | (D(NativeMethods.VK_SHIFT) ? NativeMethods.MOD_SHIFT : 0)
                   | (D(NativeMethods.VK_LWIN) || D(NativeMethods.VK_RWIN) ? NativeMethods.MOD_WIN : 0);
-        return held == (s.HotkeyModifiers & ~NativeMethods.MOD_NOREPEAT);
+        return (main && held == (s.HotkeyModifiers & ~NativeMethods.MOD_NOREPEAT))
+            || (letterCase && held == (s.CaseModifiers & ~NativeMethods.MOD_NOREPEAT));
     }
 
     /// <summary>A Ctrl/Alt/Win shortcut. Win+Space only switches the layout. Most

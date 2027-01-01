@@ -27,6 +27,8 @@ public partial class App : Application
     private const string Ed25519PublicKey = "uywCRbRonAfBNWIj9q2C6O7OtW4pBCinuktq094zyc4=";
 
     public static HotkeyManager Hotkey { get; private set; } = null!;
+    public static HotkeyManager PasteHotkey { get; private set; } = null!;
+    public static HotkeyManager CaseHotkey { get; private set; } = null!;
     public static FocusLanguageEnforcer Enforcer { get; private set; } = null!;
     public static AppLanguageEnforcer AppEnforcer { get; private set; } = null!;
     public static ContactLanguageEnforcer ContactEnforcer { get; private set; } = null!;
@@ -62,8 +64,15 @@ public partial class App : Application
             GibberishDetector.Supports("en");
         });
 
-        Hotkey = new HotkeyManager();
+        Hotkey = new HotkeyManager(_ => true, s => (s.HotkeyModifiers, s.HotkeyVk),
+            (s, m, vk) => (s.HotkeyModifiers, s.HotkeyVk) = (m, vk));
         Hotkey.Triggered += FixFocusedLayout;
+        PasteHotkey = new HotkeyManager(s => s.CleanPasteEnabled, s => (s.CleanPasteModifiers, s.CleanPasteVk),
+            (s, m, vk) => (s.CleanPasteModifiers, s.CleanPasteVk) = (m, vk));
+        PasteHotkey.Triggered += CleanPaste;
+        CaseHotkey = new HotkeyManager(s => s.CaseEnabled, s => (s.CaseModifiers, s.CaseVk),
+            (s, m, vk) => (s.CaseModifiers, s.CaseVk) = (m, vk));
+        CaseHotkey.Triggered += ChangeCase;
 
         Enforcer = new FocusLanguageEnforcer();
         Enforcer.StartIfEnabled();
@@ -296,10 +305,35 @@ public partial class App : Application
         _ = FixWordAtCaretAsync();
     }
 
-    private static async Task FixWordAtCaretAsync()
+    private static Task FixWordAtCaretAsync() => OrBeep(CaretWordFixer.FixAsync);
+
+    /// <summary>Paste without formatting, tidied up (see <see cref="TextCleaner"/>).</summary>
+    private static void CleanPaste()
+    {
+        if (!CanTypeHere()) { SystemSounds.Beep.Play(); return; }
+        // A password goes in exactly as it is.
+        bool asIs = Privacy?.Sensitive == true;
+        _ = OrBeep(() => CaretWordFixer.CleanPasteAsync(asIs));
+    }
+
+    private static void ChangeCase()
+    {
+        if (!CanTypeHere() || Privacy?.Sensitive == true || CaretWordFixer.ForegroundIsConsole()
+            || CaretWordFixer.ForegroundIsSpreadsheet()) { SystemSounds.Beep.Play(); return; }
+        _ = OrBeep(CaretWordFixer.ChangeCaseAsync);
+    }
+
+    /// <summary>Windows drops input sent to an admin window by a normal program.</summary>
+    private static bool CanTypeHere()
+    {
+        AppEnforcer.RefreshCurrent();
+        return !AppEnforcer.CurrentIsElevated || Environment.IsPrivilegedProcess;
+    }
+
+    private static async Task OrBeep(Func<Task<bool>> action)
     {
         bool ok;
-        try { ok = await CaretWordFixer.FixAsync(); }
+        try { ok = await action(); }
         catch { ok = false; }
         if (!ok) SystemSounds.Beep.Play();
     }
@@ -329,6 +363,8 @@ public partial class App : Application
         AutoFix?.Dispose();
         Scroller?.Dispose();
         Hotkey?.Dispose();
+        PasteHotkey?.Dispose();
+        CaseHotkey?.Dispose();
         AppEnforcer?.Dispose();
         ContactEnforcer?.Dispose();
         _sparkle?.Dispose();
