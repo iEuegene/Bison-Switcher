@@ -105,6 +105,9 @@ public sealed class AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Kright", "settings.json");
     private static readonly string FilePath = Path.Combine(Dir, "settings.json");
 
+    /// <summary>For tests that run the real app: sample data must not reach the user's file.</summary>
+    internal static bool InMemoryOnly { get; set; }
+
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();
 
@@ -116,6 +119,7 @@ public sealed class AppSettings
 
     public static void Save()
     {
+        if (InMemoryOnly) return;
         try { SettingsFile.Write(FilePath, Current); }
         catch { }
     }

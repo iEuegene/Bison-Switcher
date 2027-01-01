@@ -169,6 +169,8 @@ internal static class NativeMethods
     public const int VK_HOME = 0x24, VK_RIGHT = 0x27, VK_C = 0x43, VK_V = 0x56, VK_Z = 0x5A;
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] public static extern IntPtr GetClipboardOwner();
+    /// <summary>Works without opening the clipboard.</summary>
+    [DllImport("user32.dll")] public static extern int CountClipboardFormats();
     [DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr hWndNewOwner);
     [DllImport("user32.dll")] public static extern bool CloseClipboard();
     [DllImport("user32.dll")] public static extern IntPtr GetClipboardData(uint uFormat);

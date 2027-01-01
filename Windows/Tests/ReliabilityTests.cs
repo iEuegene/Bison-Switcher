@@ -115,6 +115,21 @@ public class ReliabilityTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Fact]
+    public void LockedSettings_AreWaitedFor_NotTakenForEmpty()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "bs-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(path, "{ \"NeverConvert\": [ \"one\" ] }");
+            var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            var release = Task.Run(() => { Thread.Sleep(300); hold.Dispose(); });
+            Assert.Single(SettingsFile.Read<AppSettings>(path)!.NeverConvert);
+            release.Wait();
+        }
+        finally { foreach (var f in new[] { path, path + ".broken" }) File.Delete(f); }
+    }
+
     // ---- Caps Lock pressed where the hook can't see it ----
 
     [Fact]

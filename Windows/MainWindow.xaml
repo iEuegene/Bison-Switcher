@@ -977,7 +977,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="Прості лапки й короткі тире"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="«слово» → &quot;слово&quot;, довге тире → коротке. У JSON лапки не чіпаю."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="«слово» → &quot;слово&quot;, довге тире → коротке. У JSON та HTML лапки не чіпаю."/>
                                 </StackPanel>
                                 <CheckBox x:Name="CleanTypographyCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Прості лапки й короткі тире" Click="CleanOption_Click"/>
                             </Grid>

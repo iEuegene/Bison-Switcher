@@ -14,7 +14,7 @@ public static class SelectionConverter
 {
     public const int MaxLength = 20_000;
 
-    private readonly record struct Token(int Start, int Length, string Text, Flipped Alt, bool Wrong);
+    private readonly record struct Token(int Start, int Length, string Text, Flipped Alt, bool Wrong, string Reason);
 
     public static (string Text, IntPtr ToHkl)? Convert(string text, Func<string, Flipped?> flip,
                                                        AutoFixOptions options, IWordRanks ranks)
@@ -57,8 +57,8 @@ public static class SelectionConverter
             while (lead < word.Length - 1 && word[lead] == alt.Text[lead] && !char.IsLetter(word[lead])) lead++;
             word = word[lead..];
             alt = alt with { Text = alt.Text[lead..] };
-            bool wrong = WordDecider.Decide(word, alt.Text, alt.FromLang, alt.ToLang, options, ranks).Convert;
-            tokens.Add(new Token(start + lead, word.Length, word, alt, wrong));
+            var d = WordDecider.Decide(word, alt.Text, alt.FromLang, alt.ToLang, options, ranks);
+            tokens.Add(new Token(start + lead, word.Length, word, alt, d.Convert, d.Reason));
         }
         return tokens;
     }
@@ -67,6 +67,8 @@ public static class SelectionConverter
     /// take it if the other reading is a word and this one is not.</summary>
     private static bool GoesAlong(Token t, AutoFixOptions options, IWordRanks ranks)
     {
+        // Not "unsure" but a clear no: SEO, iPhone, the user's own list, a rare real word.
+        if (t.Reason is "abbreviation" or "mixed-case" or "never-list" or "typed-looks-native") return false;
         if (t.Length <= 3 && t.Alt.Text.All(char.IsLetter))
             return WordDecider.ShouldFixPrevious(t.Text, t.Alt.Text, t.Alt.FromLang, t.Alt.ToLang, options, ranks);
         int end = t.Length;
