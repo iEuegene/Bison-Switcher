@@ -246,6 +246,7 @@ public partial class App : Application
         menu.Items.Add(_autoFixItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Налаштування", null, (_, _) => ShowWindow(tab: 1));
+        menu.Items.Add("Довідка", null, (_, _) => ShowWindow(tab: 4));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Вийти з Bison Switcher", null, (_, _) => Shutdown());
 

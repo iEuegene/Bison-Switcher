@@ -54,6 +54,7 @@ public partial class MainWindow : Window
             [NavText] = PageText,
             [NavScroll] = PageScroll,
             [NavSystem] = PageSystem,
+            [NavHelp] = PageHelp,
             [NavDetect] = PageDetect,
         };
 
@@ -69,6 +70,7 @@ public partial class MainWindow : Window
             new(App.PasteHotkey, PasteHotkeyText, PasteRecordButton, PasteHotkeyStatus),
             new(App.CaseHotkey, CaseHotkeyText, CaseRecordButton, CaseHotkeyStatus),
         };
+        InitHelp();
         CleanPasteCheck.IsChecked = AppSettings.Current.CleanPasteEnabled;
         CleanTypographyCheck.IsChecked = AppSettings.Current.CleanPasteTypography;
         CleanTrackersCheck.IsChecked = AppSettings.Current.CleanPasteTrackers;
@@ -183,6 +185,7 @@ public partial class MainWindow : Window
         0 => NavOverview,
         2 => NavSystem,   // updates live on the System page
         3 => NavDict,     // a word was just learned
+        4 => NavHelp,
         _ => NavAutoFix,
     }).IsChecked = true;
 
@@ -576,6 +579,7 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
+        if (_recording is null && e.Key == Key.F1) { OpenHelp(); e.Handled = true; return; }
         if (_recording is not { } row) { base.OnPreviewKeyDown(e); return; }
         e.Handled = true;
 
