@@ -25,9 +25,15 @@ public sealed class PrivacyMonitor
     public void Start() => _timer.Start();
     public void Stop() => _timer.Stop();
 
-    private void Tick()
+    private bool _polling;
+
+    private async void Tick()
     {
-        bool s = FocusInspector.Focused()?.IsPassword ?? false;
+        if (_polling) return; // the focused app is still answering the previous poll
+        _polling = true;
+        bool s;
+        try { s = (await FocusInspector.PollAsync())?.IsPassword ?? false; }
+        finally { _polling = false; }
         if (s == Sensitive) return;
         Sensitive = s;
         SensitiveChanged?.Invoke(s);
