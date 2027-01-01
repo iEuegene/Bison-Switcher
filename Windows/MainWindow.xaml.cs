@@ -79,6 +79,7 @@ public partial class MainWindow : Window
         };
 
         RefreshExcludedList();
+        GameFixCheck.IsChecked = AppSettings.Current.AutoFixDisableInGames;
         RefreshWordLists();
         StartupCheck.IsChecked = StartupManager.IsEnabled;
         AutoUpdateCheck.IsChecked = AppSettings.Current.AutoCheckUpdates;
@@ -436,6 +437,18 @@ public partial class MainWindow : Window
                 DiagVerdict.Text = "Не перевіряється";
                 DiagVerdict.Foreground = Muted;
                 DiagReason.Text = "Ця програма у виключеннях (сторінка \"Програми\").";
+                return;
+            case "game":
+                DiagWord.Text = w.Typed;
+                DiagVerdict.Text = "Гра: автовиправлення на паузі";
+                DiagVerdict.Foreground = Muted;
+                DiagReason.Text = "Вимикається на сторінці \"Програми\". Хоткей працює.";
+                return;
+            case "remote":
+                DiagWord.Text = w.Typed;
+                DiagVerdict.Text = "Віддалений комп'ютер: автовиправлення на паузі";
+                DiagVerdict.Foreground = Muted;
+                DiagReason.Text = "Там своя розкладка, і BS її не бачить. Поставте BS на тому комп'ютері.";
                 return;
             case "spell":
                 DiagWord.Text = $"{w.Typed} → {w.Alt}";
@@ -985,6 +998,12 @@ public partial class MainWindow : Window
         App.AutoFix.InvalidateLists();
         RefreshExcludedList();
         Flash(ExcludeStatus, ref _excludeStatusTimer, $"Виключено: {appName}.");
+    }
+
+    private void GameFixCheck_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.AutoFixDisableInGames = GameFixCheck.IsChecked == true;
+        AppSettings.Save();
     }
 
     private void RefreshExcludedList()

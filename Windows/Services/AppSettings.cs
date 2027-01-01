@@ -49,6 +49,8 @@ public sealed class AppSettings
     /// <summary>Words (as they SHOULD read, lower-case) auto-fix always produces.</summary>
     public List<string> AlwaysConvert { get; set; } = new();
     public Dictionary<string, int> HotkeyFixCounts { get; set; } = new();
+    /// <summary>No auto-fix in games (the hotkey still works there).</summary>
+    public bool AutoFixDisableInGames { get; set; } = true;
     /// <summary>Apps where auto-fix is off (the hotkey still works there).</summary>
     public List<ExcludedApp> AutoFixExcludedApps { get; set; } = ExcludedApp.Defaults();
 
@@ -92,28 +94,15 @@ public sealed class AppSettings
     private static AppSettings? _current;
     public static AppSettings Current => _current ??= Load();
 
-    private static AppSettings Load()
-    {
-        try
-        {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
-            // First run after the rename: carry over the Kright settings (rules, hotkey…).
-            if (File.Exists(LegacyFilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(LegacyFilePath)) ?? new AppSettings();
-        }
-        catch { }
-        return new AppSettings();
-    }
+    private static AppSettings Load() =>
+        SettingsFile.Read<AppSettings>(FilePath)
+        // First run after the rename: carry over the Kright settings (rules, hotkey…).
+        ?? SettingsFile.Read<AppSettings>(LegacyFilePath)
+        ?? new AppSettings();
 
     public static void Save()
     {
-        try
-        {
-            Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath,
-                JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
-        }
+        try { SettingsFile.Write(FilePath, Current); }
         catch { }
     }
 }

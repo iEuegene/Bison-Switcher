@@ -31,6 +31,30 @@ public static class CaretWordFixer
         return ConsoleClasses.Contains(sb.ToString());
     }
 
+    /// <summary>A spreadsheet, where Shift+Home selects cells and Backspace wipes one.
+    /// Only the keystroke buffer may be used there. In Excel a cell being edited has its
+    /// own window, so that case stays allowed.</summary>
+    public static bool ForegroundIsSpreadsheet()
+    {
+        var title = new StringBuilder(512);
+        var hwnd = NativeMethods.GetForegroundWindow();
+        NativeMethods.InternalGetWindowText(hwnd, title, title.Capacity);
+        var root = new StringBuilder(64);
+        NativeMethods.GetClassName(hwnd, root, root.Capacity);
+        var focus = new StringBuilder(64);
+        NativeMethods.GetClassName(LanguageManager.FocusedWindow(), focus, focus.Capacity);
+        return IsSpreadsheet(title.ToString(), root.ToString(), focus.ToString());
+    }
+
+    internal static bool IsSpreadsheet(string title, string rootClass, string focusClass)
+    {
+        if (rootClass == "XLMAIN") return focusClass is not ("EXCEL6" or "EXCEL<");
+        return title.Contains("LibreOffice Calc", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("OpenOffice Calc", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("Google Sheets", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("Google Таблиці", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Splits the text before the caret into the last word and the
     /// whitespace typed after it: "Привіт Gthtdshrf " → ("Gthtdshrf", " ").
     /// Returns false when there is no word on the line before the caret.</summary>
@@ -182,7 +206,13 @@ public static class CaretWordFixer
     private static void RestoreClipboard(System.Windows.DataObject? saved)
     {
         if (saved is null) Try(System.Windows.Clipboard.Clear);
-        else Try(() => System.Windows.Clipboard.SetDataObject(saved, true));
+        else
+        {
+            // It is already in the Win+V history from when the user copied it.
+            foreach (var f in new[] { "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" })
+                saved.SetData(f, new System.IO.MemoryStream(new byte[4]), false);
+            Try(() => System.Windows.Clipboard.SetDataObject(saved, true));
+        }
     }
 
     // WPF itself retries a locked clipboard for about a second per call.

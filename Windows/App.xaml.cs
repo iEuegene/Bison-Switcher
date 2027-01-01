@@ -82,6 +82,10 @@ public partial class App : Application
         AutoFix.Undone += word => ShowInfoBalloon("Більше не виправлятиму",
             $"\"{word}\" додано в \"Не виправляти\". Прибрати можна на сторінці \"Словник\".");
         AppEnforcer.ForegroundChanged += AutoFix.FocusMoved;
+        AppEnforcer.ForegroundChanged += AutoFix.RequestCapsSync;
+        // Keys pressed on the lock screen never reach the hook, and sleep may drop it.
+        Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         AutoFix.StateChanged += () => { if (_autoFixItem != null) _autoFixItem.Checked = AutoFix.Enabled; };
 
         SetupTray();
@@ -139,6 +143,19 @@ public partial class App : Application
         _tray.BalloonTipText = text;
         _tray.BalloonTipIcon = ToolTipIcon.None;
         _tray.ShowBalloonTip(4000);
+    }
+
+    private static void OnSessionSwitch(object s, Microsoft.Win32.SessionSwitchEventArgs e)
+    {
+        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionUnlock
+                     or Microsoft.Win32.SessionSwitchReason.ConsoleConnect
+                     or Microsoft.Win32.SessionSwitchReason.RemoteConnect)
+            AutoFix?.RequestRehook();
+    }
+
+    private static void OnPowerModeChanged(object s, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume) AutoFix?.RequestRehook();
     }
 
     private bool _balloonIsUpdate;
@@ -272,6 +289,8 @@ public partial class App : Application
             FixConsoleLastWord();
             return;
         }
+        // Selecting to the line start would select cells, and Backspace would wipe one.
+        if (CaretWordFixer.ForegroundIsSpreadsheet()) { SystemSounds.Beep.Play(); return; }
         _ = FixWordAtCaretAsync();
     }
 
@@ -301,6 +320,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         // Null-safe: a second instance shuts down before anything is created.
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         AutoFix?.Dispose();

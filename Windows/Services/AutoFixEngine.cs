@@ -52,13 +52,15 @@ public sealed class AutoFixEngine : IDisposable
     private long _movedAt = long.MinValue / 2; // last click / window switch / shortcut (TickCount64)
     private bool _shift;
     private bool _caps, _capsDown;
+    private bool _mixed;        // ...because the layout was changed in the middle of it
+    private IntPtr _wordHkl;    // layout the current word is being typed in
     private PrevWord? _prev;    // previous short word, for "z ghbdsn" → "я привіт"
     private char _lastChar;     // last printable character typed (current layout)
     private bool _capPending;   // next letter starts a sentence → make it upper-case
     private string? _lastInserted; // text the last fix typed, if any
     private SpellService? _spell;  // created and used on the hook thread only
     private int _spellSlow;        // checks over budget; 3 of them suspend spelling for the session
-    private const uint WM_APP_WARM_SPELL = 0x8001;
+    private const uint WM_APP_WARM_SPELL = 0x8001, WM_APP_REHOOK = 0x8002;
     private LastFix? _last;
     private TypedWord? _typed;     // last finished word, for the manual hotkey
     private bool _manual;          // current word was converted by the hotkey: auto-fix leaves it alone
@@ -138,6 +140,7 @@ public sealed class AutoFixEngine : IDisposable
             while (NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
                 if (msg.message == WM_APP_WARM_SPELL) { WarmSpell(); continue; }
+                if (msg.message == WM_APP_REHOOK) { Rehook(mod); RequestCapsSync(); continue; }
                 if (msg.message == NativeMethods.WM_TIMER && msg.hwnd == IntPtr.Zero) { Rehook(mod); continue; }
                 NativeMethods.TranslateMessage(ref msg);
                 NativeMethods.DispatchMessage(ref msg);
@@ -174,6 +177,33 @@ public sealed class AutoFixEngine : IDisposable
         }
         HooksRefreshedAt = DateTime.Now;
     }
+
+    /// <summary>After unlock or sleep: don't wait for the 30 s watchdog.</summary>
+    public void RequestRehook()
+    {
+        if (_threadId != 0)
+            NativeMethods.PostThreadMessage(_threadId, WM_APP_REHOOK, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>Caps Lock pressed on the lock screen, in a UAC prompt or in an admin window
+    /// never reaches the hook, and from then on every word would be read in the wrong case.
+    /// Read the real state again. A new thread is used on purpose: GetKeyState on a thread
+    /// that gets no keyboard messages keeps returning what it saw first.</summary>
+    public void RequestCapsSync()
+    {
+        long asked = Environment.TickCount64;
+        new Thread(() =>
+        {
+            bool caps = CapsNow();
+            lock (_gate)
+                if (!_capsDown && _capsAt < asked) _caps = caps; // a press since then is newer
+        }) { IsBackground = true, Name = "Bison Switcher caps" }.Start();
+    }
+
+    private long _capsAt = long.MinValue / 2; // last Caps Lock press seen by the hook
+
+    /// <summary>Call on a fresh thread only (see <see cref="RequestCapsSync"/>).</summary>
+    internal static bool CapsNow() => (NativeMethods.GetKeyState(NativeMethods.VK_CAPITAL) & 1) != 0;
 
     /// <summary>Last time the watchdog re-installed the hooks (for the System page).</summary>
     public DateTime? HooksRefreshedAt { get; private set; }
@@ -268,7 +298,7 @@ public sealed class AutoFixEngine : IDisposable
     private void ResetLocked()
     {
         _word.Clear();
-        _dirty = _fragment = false;
+        _dirty = _fragment = _mixed = false;
         _prev = null;
         _last = null;
         _capPending = false;
@@ -284,6 +314,7 @@ public sealed class AutoFixEngine : IDisposable
         _word.Clear();
         _dirty = true;
         _fragment = fragment;
+        _mixed = false;
         _prev = null;
         _last = null;
         _capPending = false;
@@ -324,7 +355,13 @@ public sealed class AutoFixEngine : IDisposable
             {
                 var k = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
                 bool swallow;
-                lock (_gate) swallow = HandleKey((int)wParam, k);
+                lock (_gate)
+                {
+                    // The Shift release can be lost in an admin window or a UAC prompt.
+                    if ((int)k.vkCode is not (NativeMethods.VK_SHIFT or NativeMethods.VK_LSHIFT or NativeMethods.VK_RSHIFT))
+                        _shift = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0;
+                    swallow = HandleKey((int)wParam, k);
+                }
                 if (swallow) return (IntPtr)1;
             }
             catch
@@ -339,11 +376,17 @@ public sealed class AutoFixEngine : IDisposable
     /// <summary>Returns true to swallow the key. Called under <c>_gate</c>.</summary>
     private bool HandleKey(int msg, NativeMethods.KBDLLHOOKSTRUCT k)
     {
-        // Ours (and any other tool's) synthetic input: not the user typing.
-        if ((k.flags & NativeMethods.LLKHF_INJECTED) != 0) return false;
-
         int vk = (int)k.vkCode;
         bool down = msg is NativeMethods.WM_KEYDOWN or NativeMethods.WM_SYSKEYDOWN;
+
+        // Synthetic input is not the user typing. Ours is already accounted for; another
+        // tool's (text expander, AutoHotkey, PowerToys) changes text we can't see, so
+        // what we have in the buffer no longer matches the screen: drop it.
+        if ((k.flags & NativeMethods.LLKHF_INJECTED) != 0)
+        {
+            if (down && !IsOwnMarker(k.dwExtraInfo) && EditsText(vk)) MarkDirtyLocked();
+            return false;
+        }
 
         if (vk is NativeMethods.VK_SHIFT or NativeMethods.VK_LSHIFT or NativeMethods.VK_RSHIFT)
         {
@@ -354,7 +397,7 @@ public sealed class AutoFixEngine : IDisposable
         // keyboard focus doesn't follow the toggle reliably. Auto-repeat ignored.
         if (vk == NativeMethods.VK_CAPITAL)
         {
-            if (down && !_capsDown) _caps = !_caps;
+            if (down && !_capsDown) { _caps = !_caps; _capsAt = Environment.TickCount64; }
             _capsDown = down;
             return false;
         }
@@ -399,7 +442,12 @@ public sealed class AutoFixEngine : IDisposable
             if (_word.Count > 0)
             {
                 _word.RemoveAt(_word.Count - 1);
-                if (_word.Count == 0) _manual = false;
+                if (_word.Count == 0)
+                {
+                    _manual = false;
+                    // The half in the other layout is gone with it: a clean start.
+                    if (_mixed) _dirty = _fragment = _mixed = false;
+                }
             }
             else if (_typed is { Trailing: 1 } w)
             {
@@ -408,7 +456,7 @@ public sealed class AutoFixEngine : IDisposable
                 // its say about it, so it stays out (_manual).
                 _word.AddRange(w.Keys);
                 _manual = true;
-                _manualHkl = w.Hkl;
+                _manualHkl = _wordHkl = w.Hkl;
                 _manualSeen = w.Seen;
                 _typed = null;
                 _prev = null;
@@ -437,6 +485,7 @@ public sealed class AutoFixEngine : IDisposable
                 return true;
             _capPending = false;
             _lastChar = ch;
+            NoteLayout(LanguageManager.CurrentHkl(), LanguageManager.JustSwitched);
             if (_word.Count < 48) _word.Add(new Stroke((uint)vk, _shift, _caps));
             else _dirty = _fragment = true;
             return false;
@@ -464,6 +513,32 @@ public sealed class AutoFixEngine : IDisposable
         _lastChar = ch;
         return false;
     }
+
+    /// <summary>The buffer keeps keys, not letters, so it can only be read back if the whole
+    /// word was typed in one layout. "office" + Alt+Shift + "у" would read as "щаашсуу" and
+    /// be "fixed" into "officee". Such a word is left to the field reader.</summary>
+    internal void NoteLayout(IntPtr hkl, bool justSwitched)
+    {
+        // With one letter typed, or right after our own switch, the app may simply not
+        // have reported the new layout yet.
+        if (_word.Count >= 2 && hkl != _wordHkl && !justSwitched)
+        {
+            _dirty = _fragment = _mixed = true;
+            _prev = null;
+        }
+        _wordHkl = hkl;
+    }
+
+    private static bool IsOwnMarker(IntPtr extra) =>
+        (ulong)(long)extra == (ulong)NativeMethods.KRIGHT_MARKER || (ulong)(long)extra == (ulong)NativeMethods.SCROLL_MARKER;
+
+    /// <summary>Keys that change text or move the caret. Left out on purpose: modifiers,
+    /// function and media keys (used by "keep awake" tools) and the dummy codes that
+    /// AutoHotkey and PowerToys send.</summary>
+    private static bool EditsText(int vk) =>
+        vk is NativeMethods.VK_BACK or NativeMethods.VK_TAB or NativeMethods.VK_RETURN or NativeMethods.VK_DELETE
+            or (>= 0x20 and <= 0x28) or (>= 0x30 and <= 0x5A) or (>= 0x60 and <= 0x6F) or 0xE7
+        || IsWordKey((uint)vk);
 
     /// <summary>This key-down is the manual-fix hotkey (its key with exactly its modifiers).</summary>
     private static bool IsHotkeyKey(int vk)
@@ -535,10 +610,14 @@ public sealed class AutoFixEngine : IDisposable
         var fg = App.AppEnforcer;
         fg.RefreshCurrent();
         if (fg.CurrentPid == OwnPid) return "own";
+        if (Paused(fg) is { } pause) return pause;
         if (fg.CurrentExePath is { } exe && _lists.Excluded.Contains(Path.GetFileName(exe))) return "app-excluded";
         if (fg.CurrentIsElevated && !Environment.IsPrivilegedProcess) return "elevated";
         return null;
     }
+
+    private static string? Paused(AppLanguageEnforcer fg) =>
+        fg.CurrentPause is "game" && !AppSettings.Current.AutoFixDisableInGames ? null : fg.CurrentPause;
 
     /// <summary>Letter keys plus the OEM keys, which are letters on Cyrillic
     /// layouts (х ї ж є б ю ') and punctuation on Latin ones.</summary>
@@ -621,7 +700,7 @@ public sealed class AutoFixEngine : IDisposable
 
         _manual = false;
         _word.Clear();
-        _dirty = _fragment = false;
+        _dirty = _fragment = _mixed = false;
         return fixedIt;
     }
 
@@ -643,6 +722,14 @@ public sealed class AutoFixEngine : IDisposable
         {
             LastDecision = $"{Path.GetFileName(exe)}: excluded";
             LastWord = new WordInfo(Path.GetFileName(exe), "", false, "app-excluded");
+            return false;
+        }
+
+        if (Paused(fg) is { } pause)
+        {
+            string name = fg.CurrentExePath is { } gp ? Path.GetFileName(gp) : "?";
+            LastDecision = $"{name}: {pause}";
+            LastWord = new WordInfo(name, "", false, pause);
             return false;
         }
 
@@ -772,7 +859,7 @@ public sealed class AutoFixEngine : IDisposable
             if (f is null) return false;
             _last = null;
             _word.Clear();
-            _dirty = _fragment = false;
+            _dirty = _fragment = _mixed = false;
             _prev = null;
             // The word is back as typed: another press flips it again.
             if (_typed is { } t) _typed = t with { Hkl = f.FromHkl, Converted = false, Seen = new[] { f.FromHkl } };
@@ -780,28 +867,43 @@ public sealed class AutoFixEngine : IDisposable
 
         // The hotkey's Ctrl/Alt are still held: injected Backspaces would become
         // Ctrl+Backspace (delete a whole word). Wait until they are released.
+        AfterKeysReleased(() =>
+        {
+            // Remove the inserted text + the space we typed, put back the original + space.
+            KeystrokeReplacer.SendReplacement(f.Inserted.Length + 1, f.Removed, NativeMethods.VK_SPACE);
+            LanguageManager.Switch(f.FromHkl);
+        }, () =>
+        {
+            LastDecision = $"undo: {f.Inserted} → {f.Removed}";
+            LastWord = new WordInfo(f.Inserted, f.Removed, false, "undo");
+            Interlocked.Increment(ref _undoCount);
+            LastChange = new Change(f.Inserted, f.Removed, null, Undone: true);
+
+            if (AppSettings.Current.AutoFixLearnFromUndo && UserWords.AddNever(f.LearnKey))
+                Undone?.Invoke(f.LearnKey);
+        });
+        return true;
+    }
+
+    /// <summary>Runs <paramref name="send"/> once Ctrl/Alt/Shift/Win are up: held, they would
+    /// turn the Backspaces into shortcuts. Then <paramref name="done"/> on the UI thread. If
+    /// the keys stay down or the user has moved to another window, the text is not touched,
+    /// so nothing is learned either and the buffer, which assumes the change, is dropped.</summary>
+    private void AfterKeysReleased(Action send, Action done)
+    {
+        var window = NativeMethods.GetForegroundWindow();
         System.Threading.Tasks.Task.Run(() =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             while (ModifierHeld() || (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0)
             {
-                if (sw.ElapsedMilliseconds > 1500) return;
+                if (sw.ElapsedMilliseconds > 1500) { Reset(); return; }
                 Thread.Sleep(10);
             }
-            // Remove the inserted text + the space we typed, put back the original + space.
-            KeystrokeReplacer.SendReplacement(f.Inserted.Length + 1, f.Removed, NativeMethods.VK_SPACE);
-            LanguageManager.Switch(f.FromHkl);
+            if (NativeMethods.GetForegroundWindow() != window) { Reset(); return; }
+            send();
+            _ui.InvokeAsync(() => { done(); StateChanged?.Invoke(); });
         });
-
-        LastDecision = $"undo: {f.Inserted} → {f.Removed}";
-        LastWord = new WordInfo(f.Inserted, f.Removed, false, "undo");
-        Interlocked.Increment(ref _undoCount);
-        LastChange = new Change(f.Inserted, f.Removed, null, Undone: true);
-
-        if (AppSettings.Current.AutoFixLearnFromUndo && UserWords.AddNever(f.LearnKey))
-            Undone?.Invoke(f.LearnKey);
-        RaiseStateChanged();
-        return true;
     }
 
     /// <summary>The manual hotkey with nothing to undo: rewrite the word just typed
@@ -855,7 +957,7 @@ public sealed class AutoFixEngine : IDisposable
             seen = next.Seen;
             NoteCyrillic(LangOf(to));
 
-            if (atCaret) { _manual = true; _manualHkl = to; _manualSeen = seen; }
+            if (atCaret) { _manual = true; _manualHkl = _wordHkl = to; _manualSeen = seen; }
             else _typed = _typed! with { Hkl = to, Converted = true, Seen = seen };
             _last = null;
             _prev = null;
@@ -865,25 +967,18 @@ public sealed class AutoFixEngine : IDisposable
         bool addressBar = trailing == 0 && App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
         int back = typed.Length + trailing;
         string text = alt + new string(' ', trailing);
-        System.Threading.Tasks.Task.Run(() =>
+        AfterKeysReleased(() =>
         {
-            // A Ctrl/Alt/Shift still held would turn the Backspaces into shortcuts.
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (ModifierHeld() || (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0)
-            {
-                if (sw.ElapsedMilliseconds > 1500) return;
-                Thread.Sleep(10);
-            }
             KeystrokeReplacer.SendReplacement(back, text, deleteFirst: addressBar);
             LanguageManager.Switch(to);
+        }, () =>
+        {
+            LastDecision = $"hotkey: {typed} → {alt}";
+            LastWord = new WordInfo(typed, alt, true, "hotkey");
+            LastChange = new Change(typed, alt, null);
+            if (learn) UserWords.LearnFromHotkey(typed, alt);
+            else UserWords.ForgetHotkey(typed); // pressed again: that reading was not it
         });
-
-        LastDecision = $"hotkey: {typed} → {alt}";
-        LastWord = new WordInfo(typed, alt, true, "hotkey");
-        LastChange = new Change(typed, alt, null);
-        if (learn) UserWords.LearnFromHotkey(typed, alt);
-        else UserWords.ForgetHotkey(typed); // pressed again: that reading was not it
-        RaiseStateChanged();
         return true;
     }
 
@@ -923,6 +1018,13 @@ public sealed class AutoFixEngine : IDisposable
             HandleKey(NativeMethods.WM_KEYDOWN, new NativeMethods.KBDLLHOOKSTRUCT { vkCode = vk });
             _shift = false;
         }
+    }
+
+    internal void PressInjected(uint vk, IntPtr extra)
+    {
+        lock (_gate)
+            HandleKey(NativeMethods.WM_KEYDOWN, new NativeMethods.KBDLLHOOKSTRUCT
+                { vkCode = vk, flags = NativeMethods.LLKHF_INJECTED, dwExtraInfo = extra });
     }
 
     /// <summary>"KEYS|trailing spaces", or null when the hotkey must read the field.</summary>
@@ -1007,6 +1109,14 @@ public static class UserWords
         string key = WordDecider.Normalize(core);
 
         s.NeverConvert.RemoveAll(w => WordDecider.Normalize(w) == WordDecider.Normalize(typed.Trim()));
+        // "руку" and "here" are the same keys and both are words. In the always-list "here"
+        // would rewrite every correctly typed "руку", so this pair stays with the hotkey.
+        if (WordDecider.IsKnownWord(typed, WordRanks.Embedded, s.RussianEnabled))
+        {
+            AppSettings.Save();
+            App.AutoFix?.InvalidateLists();
+            return;
+        }
         int n = s.HotkeyFixCounts.TryGetValue(key, out var c0) ? c0 + 1 : 1;
         if (n >= 2)
         {

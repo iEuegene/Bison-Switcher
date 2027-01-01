@@ -831,7 +831,19 @@
                     <ContentControl Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource H2}" Text="Виключення"/>
-                            <TextBlock Style="{StaticResource RowDesc}" Text="Автовиправлення вимкнене, хоткей працює. Для ігор, редакторів коду і програм з гарячими клавішами." Margin="0,2,0,12"/>
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Автовиправлення вимкнене, хоткей працює. Для редакторів коду і програм з гарячими клавішами." Margin="0,2,0,12"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Не виправляти в іграх"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Steam, Epic, GOG, Riot, Ubisoft, EA, Xbox, GeForce NOW. Інакше WASD і пробіл можуть зійти за слово."/>
+                                </StackPanel>
+                                <CheckBox x:Name="GameFixCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Не виправляти в іграх" Click="GameFixCheck_Click"/>
+                            </Grid>
+                            <Border Style="{StaticResource Divider}"/>
                             <StackPanel x:Name="ExcludedPanel"/>
                             <Button x:Name="ExcludeAppButton" Style="{StaticResource Btn}" Content="+ Виключити поточну програму" Margin="0,6,0,0" Click="ExcludeAppButton_Click"/>
                             <TextBlock x:Name="ExcludeStatus" Style="{StaticResource Status}" Visibility="Collapsed"/>

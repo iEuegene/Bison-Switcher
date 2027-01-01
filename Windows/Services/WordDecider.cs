@@ -141,6 +141,18 @@ public static class WordDecider
         return rs == 0 || (long)rs > (long)o.RankRatio * ranks.Rank(toLang, aKey);
     }
 
+    /// <summary>Whether the text as typed is itself a word of the language its letters belong to.</summary>
+    public static bool IsKnownWord(string typed, IWordRanks ranks, bool russian)
+    {
+        string t = typed.Trim();
+        int end = t.Length;
+        while (end > 0 && !char.IsLetter(t[end - 1])) end--;
+        if (end == 0) return false;
+        string key = Normalize(t[..end]);
+        if (key.Any(c => c is >= 'a' and <= 'z')) return ranks.Rank("en", key) > 0;
+        return ranks.Rank("uk", key) > 0 || (russian && ranks.Rank("ru", key) > 0);
+    }
+
     private static readonly HashSet<string> EnSingles = new() { "a", "i" };
     private static readonly HashSet<string> UkSingles = new() { "в", "і", "у", "з", "а", "о", "я", "й", "и" };
     private static readonly HashSet<string> RuSingles = new() { "в", "и", "у", "к", "с", "а", "о", "я", "ж", "б" };
@@ -184,6 +196,7 @@ public static class SentenceRules
         "т", "д", "п", "р", "рр", "ст", "с", "м", "обл", "вул", "просп", "пров", "буд", "кв",
         "грн", "коп", "тис", "млн", "млрд", "дол", "див", "напр", "зв", "ін", "под", "ім",
         "проф", "доц", "акад", "канд", "пп", "пн", "вт", "ср", "чт", "пт", "сб", "нд",
+        "ел", "пор", "ред", "заст", "орієнт", "макс",
         "кг", "км", "см", "мм", "хв", "сек", "год", "шт", "уп", "др", "англ", "укр", "лат",
         // Russian (when switched on)
         "г", "гг", "руб", "тыс", "ул", "стр", "им",
