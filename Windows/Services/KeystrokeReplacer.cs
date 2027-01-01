@@ -29,16 +29,20 @@ public static class KeystrokeReplacer
     }
 
     /// <summary>Atomic replacement for auto-fix: one SendInput call carrying
-    /// [optional Delete] + N backspaces + the replacement text + an optional trailing key
+    /// [optional throwaway letter] + N backspaces + the replacement text + an optional trailing key
     /// (the Space/Tab/Enter that triggered the fix). A single batch is not
     /// interleaved with the user's own keystrokes, unlike the paced loop above.</summary>
-    public static bool SendReplacement(int backspaces, string text, ushort trailingVk = 0, bool deleteFirst = false)
+    public static bool SendReplacement(int backspaces, string text, ushort trailingVk = 0, bool dropSuggestion = false)
     {
         var inputs = new List<NativeMethods.INPUT>(backspaces * 2 + text.Length * 2 + 4);
-        if (deleteFirst)
+        if (dropSuggestion)
         {
-            inputs.Add(Key((ushort)NativeMethods.VK_DELETE, '\0', false));
-            inputs.Add(Key((ushort)NativeMethods.VK_DELETE, '\0', true));
+            // Typing replaces the selected tail of an inline suggestion, and the extra
+            // Backspace takes the letter away again. Delete would do the first half too, but
+            // with no suggestion it eats the character after the caret (editing mid-URL).
+            inputs.Add(Key(0, 'x', false, unicode: true));
+            inputs.Add(Key(0, 'x', true, unicode: true));
+            backspaces++;
         }
         for (int i = 0; i < backspaces; i++)
         {

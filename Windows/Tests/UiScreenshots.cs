@@ -21,6 +21,7 @@ public class UiScreenshots
     {
         if (Environment.GetEnvironmentVariable("BS_SHOTS") is not { Length: > 0 } dir) return;
         Directory.CreateDirectory(dir);
+        AppSettings.InMemoryOnly = true;
         Exception? error = null;
         int saved = 0;
         string live = "";

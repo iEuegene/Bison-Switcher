@@ -33,6 +33,7 @@ public class SelectionTests
     [InlineData("дивись title на сторінці ghbdsn", "дивись title на сторінці привіт")]
     [InlineData("перевір https://site.ua/blog ghbdsn", "перевір https://site.ua/blog привіт")]
     [InlineData("(ghbdsn)", "(привіт)")]
+    [InlineData("ghbdsn NFR iNfr", "привіт NFR iNfr")] // "nfr" = "так", but capitals mean a name
     [InlineData("ghbdsn\r\n\tcdsn", "привіт\r\n\tсвіт")]
     public void OnlyWrongWordsChange(string typed, string expected) => Assert.Equal(expected, Run(typed));
 

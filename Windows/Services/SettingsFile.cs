@@ -23,8 +23,14 @@ public static class SettingsFile
 
     private static T? TryRead<T>(string path) where T : class
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null; }
-        catch { return null; }
+        for (int i = 0; ; i++)
+        {
+            try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null; }
+            // Held by an antivirus or a backup tool at this moment: that is not a damaged file,
+            // and starting with empty settings would cost the user the dictionary.
+            catch (IOException) when (i < 20) { Thread.Sleep(50); }
+            catch { return null; }
+        }
     }
 
     public static void Write<T>(string path, T value)

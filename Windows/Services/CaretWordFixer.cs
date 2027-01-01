@@ -113,6 +113,9 @@ public static class CaretWordFixer
     {
         var saved = SaveClipboard();
         uint seq = NativeMethods.GetClipboardSequenceNumber();
+        // There is something, but it couldn't be read (another program holds the clipboard).
+        // Going on would lose it: it is the user's, and the text can wait for another press.
+        if (saved is null && NativeMethods.CountClipboardFormats() > 0) return false;
         if (!KeysReleased()) return false;
         try { return work(); }
         finally
@@ -142,11 +145,13 @@ public static class CaretWordFixer
         {
             // Nothing can be selected after plain typing or a plain click: don't ask.
             bool ask = App.AutoFix.SelectionPossible;
-            var state = ask ? InspectSelection() : null;
+            var state = InspectSelection();
             _done = null;
             ok = WithClipboard(() =>
             {
-                if (state != null)
+                // The guess can't see everything: a menu command or a field that selects itself
+                // on a click. UI Automation has been answering while the keys went up.
+                if (ask || SaysSelected(state, 20))
                 {
                     string? text = CopySelection(state, out bool stop);
                     if (stop) return false;
@@ -162,6 +167,9 @@ public static class CaretWordFixer
         learn = word;
         return ok;
     }
+
+    private static bool SaysSelected(Task<(bool? Selected, bool ReadOnly)> state, int waitMs) =>
+        state.Wait(waitMs) && state.Result.Selected == true;
 
     /// <summary>Same window, and the user has pressed and clicked nothing since.</summary>
     private static bool StillThere(IntPtr window, int activity) =>
@@ -271,7 +279,10 @@ public static class CaretWordFixer
     {
         _done = null;
         if (d.Pasted)
+        {
             KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_Z, false, (ushort)NativeMethods.VK_CONTROL);
+            App.AutoFix.SelectionUnknown();
+        }
         else
         {
             KeystrokeReplacer.SendReplacement(d.After.Length, d.Before);
@@ -308,8 +319,8 @@ public static class CaretWordFixer
             return ok;
         }
 
-        if (!App.AutoFix.SelectionPossible) return false;
         var state = InspectSelection();
+        if (!App.AutoFix.SelectionPossible && !SaysSelected(state, 150)) return false;
         return WithClipboard(() =>
         {
             if (CopySelection(state, out _) is not { } text || text.Length > SelectionConverter.MaxLength) return false;
@@ -417,7 +428,7 @@ public static class CaretWordFixer
         var formats = TryGet(() => src.GetFormats(false)) ?? Array.Empty<string>();
         foreach (var f in formats.OrderBy(f => f == System.Windows.DataFormats.UnicodeText ? 0 : 1))
         {
-            if (any && sw.ElapsedMilliseconds > SaveBudgetMs) break;
+            if (sw.ElapsedMilliseconds > (any ? SaveBudgetMs : 2 * SaveBudgetMs)) break;
             try
             {
                 if (src.GetData(f, false) is not { } d) continue;

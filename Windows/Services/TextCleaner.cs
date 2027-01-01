@@ -10,8 +10,9 @@ public static partial class TextCleaner
     {
         if (trackers) text = Url().Replace(text, m => WithoutTrackers(m.Value));
 
-        // In JSON a straight quote is syntax: «Київ» inside a string must stay as it is.
-        bool json = LooksLikeJson(text);
+        // In JSON and HTML a straight quote is syntax: «Київ» inside a string or an attribute
+        // must stay as it is.
+        bool code = LooksLikeCode(text);
         var sb = new StringBuilder(text.Length);
         foreach (char c in text)
             switch (c)
@@ -20,7 +21,7 @@ public static partial class TextCleaner
                     sb.Append(' '); break;
                 case '\u200B' or '\u2060' or '\uFEFF' or '\u00AD': // zero width and soft hyphen
                     break;
-                case '«' or '»' or '\u201C' or '\u201D' or '\u201E' or '\u201F' when typography && !json:
+                case '«' or '»' or '\u201C' or '\u201D' or '\u201E' or '\u201F' when typography && !code:
                     sb.Append('"'); break;
                 case '\u2018' or '\u2019' or '\u201A' or '\u201B' or '\u02BC' when typography:
                     sb.Append('\''); break;
@@ -32,8 +33,8 @@ public static partial class TextCleaner
         return TrailingSpaces().Replace(DoubleSpaces().Replace(sb.ToString(), " "), "");
     }
 
-    private static bool LooksLikeJson(string t) =>
-        t.Contains("application/ld+json", StringComparison.OrdinalIgnoreCase) || JsonKey().IsMatch(t);
+    private static bool LooksLikeCode(string t) =>
+        t.Contains("application/ld+json", StringComparison.OrdinalIgnoreCase) || JsonKey().IsMatch(t) || HtmlAttribute().IsMatch(t);
 
     private static string WithoutTrackers(string url)
     {
@@ -74,6 +75,7 @@ public static partial class TextCleaner
     [GeneratedRegex(@"(?<=[^\s]) {2,}(?=[^\s])")] private static partial Regex DoubleSpaces();
     [GeneratedRegex(@"(?<=\S)[ \t]+(?=\r?\n)")] private static partial Regex TrailingSpaces();
     [GeneratedRegex(@"[{,]\s*""[^""\n]+""\s*:")] private static partial Regex JsonKey();
+    [GeneratedRegex(@"<[a-zA-Z][^<>]*\s[\w:-]+\s*=\s*""")] private static partial Regex HtmlAttribute();
 }
 
 /// <summary>Letter case of selected text: Sentence → lower → UPPER, round and round.</summary>

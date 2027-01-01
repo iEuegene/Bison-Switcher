@@ -11,13 +11,16 @@ public sealed class SelectionGuess
 
     private int _x, _y;
     private long _clickAt = long.MinValue / 2;
-    private bool _extends;
+    private bool _extends, _menu;
 
     public void MouseDown(int x, int y, long now, bool shift)
     {
         bool again = now - _clickAt <= MultiClickMs && Near(x, y);
         (_x, _y, _clickAt) = (x, y, now);
-        _extends = again || shift; // double click takes a word, Shift+click a range
+        // Double click takes a word, Shift+click a range, and a click in a context menu may
+        // be "Select all" (the menu itself doesn't touch the selection).
+        _extends = again || shift || _menu;
+        _menu = false;
         Possible = true;
     }
 
@@ -40,6 +43,7 @@ public sealed class SelectionGuess
         else if (vk is >= 0x70 and <= 0x87) Possible = true;     // F2 renames, F3 finds
     }
 
+    public void MenuOpened() => _menu = true;
     public void Unknown() => Possible = true;
     public void Gone() => Possible = false;
 }

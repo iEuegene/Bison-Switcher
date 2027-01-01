@@ -71,6 +71,17 @@ internal static class LiveTextCheck
         Put("ghbdsn\r\ncdsn", 0, 12); Selected(true);
         await Step("two lines", CaretWordFixer.FixAsync, "привіт\r\nсвіт");
         await Step("two lines, second press", CaretWordFixer.FixAsync, "ghbdsn\r\ncdsn");
+        await Step("two lines, third press", CaretWordFixer.FixAsync, "привіт\r\nсвіт");
+
+        Put("ghbdsn cdsn", 0, 11); Selected(false);
+        await Step("selected by a menu command", CaretWordFixer.FixAsync, "привіт світ");
+
+        // Address bar: with a suggested tail selected, and in the middle of the text.
+        Task<bool> Bar() => Task.FromResult(KeystrokeReplacer.SendReplacement(3, "так", dropSuggestion: true));
+        Put("nfr.com/page", 3, 9);
+        await Step("address bar, suggestion", Bar, "так");
+        Put("nfr/page", 3, 0);
+        await Step("address bar, no suggestion", Bar, "так/page");
 
         Put("купити iPhone", 0, 13); Selected(true);
         await Step("case 1", CaretWordFixer.ChangeCaseAsync, "Купити iPhone");
@@ -82,6 +93,32 @@ internal static class LiveTextCheck
 
         bool kept = Clipboard.GetText() == "clipboard of the user";
         log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard is back");
+
+        var picture = new System.Windows.Media.Imaging.WriteableBitmap(7, 5, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
+        Clipboard.SetImage(picture);
+        Put("один ghbdsn", 11, 0); Selected(false);
+        await Step("with a picture on the clipboard", CaretWordFixer.FixAsync, "один привіт");
+        kept = Clipboard.ContainsImage() && Clipboard.GetImage() is { PixelWidth: 7, PixelHeight: 5 };
+        log.AppendLine($"{(kept ? "ok" : "FAIL")}  the picture is back");
+
+        // Another program holds the clipboard: do nothing rather than lose what is on it.
+        Clipboard.SetText("clipboard of the user");
+        using (var held = new ManualResetEventSlim())
+        using (var free = new ManualResetEventSlim())
+        {
+            var holder = new Thread(() => { NativeMethods.OpenClipboard(IntPtr.Zero); held.Set(); free.Wait(20_000); NativeMethods.CloseClipboard(); });
+            holder.Start();
+            held.Wait();
+            Put("один ghbdsn", 11, 0); Selected(false);
+            var sw = Stopwatch.StartNew();
+            bool did = await CaretWordFixer.FixAsync();
+            long ms = sw.ElapsedMilliseconds;
+            free.Set();
+            holder.Join();
+            await Task.Delay(100);
+            kept = !did && box.Text == "один ghbdsn" && Clipboard.GetText() == "clipboard of the user";
+            log.AppendLine($"{(kept ? "ok" : "FAIL")}  clipboard held by another program: {ms} ms, did={did} [{box.Text}] [{Clipboard.GetText()}]");
+        }
 
         Clipboard.SetText("«Київ» \u2014 https://a.ua/?utm_source=x");
         Put("", 0, 0);

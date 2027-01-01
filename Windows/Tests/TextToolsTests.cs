@@ -14,6 +14,8 @@ public class TextToolsTests
     [InlineData("    код  тут   \r\n\tдалі", "    код тут\r\n\tдалі")]                 // indentation stays
     [InlineData("a\t\tb", "a\t\tb")]                                                    // empty cells stay
     [InlineData("{ \"name\": \"ТОВ \u00abНетпік\u00bb\" }", "{ \"name\": \"ТОВ \u00abНетпік\u00bb\" }")] // JSON stays valid
+    [InlineData("<img alt=\"ТОВ \u00abНетпік\u00bb\" src=\"a.png\">", "<img alt=\"ТОВ \u00abНетпік\u00bb\" src=\"a.png\">")]
+    [InlineData("<b>\u00abтак\u00bb</b>", "<b>\"так\"</b>")]
     public void Typography(string s, string expected) => Assert.Equal(expected, Clean(s));
 
     [Theory]
@@ -63,6 +65,9 @@ public class TextToolsTests
         g.MouseDown(10, 10, 5300, false); g.MouseUp(10, 10); // double click
         Assert.True(g.Possible);
         g.MouseDown(10, 10, 9000, false); g.MouseUp(90, 10); // drag
+        Assert.True(g.Possible);
+        g.MouseDown(10, 10, 15000, false); g.MouseUp(10, 10);
+        g.MenuOpened(); g.MouseDown(40, 90, 17000, false); g.MouseUp(40, 90); // right click, "Select all"
         Assert.True(g.Possible);
         g.MouseDown(10, 10, 20000, true); g.MouseUp(10, 10); // Shift+click
         Assert.True(g.Possible);

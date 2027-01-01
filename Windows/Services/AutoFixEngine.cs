@@ -90,6 +90,9 @@ public sealed class AutoFixEngine : IDisposable
     /// <summary>BS has just typed or pasted over the selection.</summary>
     public void SelectionReplaced() { lock (_gate) _selection.Gone(); }
 
+    /// <summary>BS has just sent Ctrl+Z, which usually selects the restored text.</summary>
+    public void SelectionUnknown() { lock (_gate) _selection.Unknown(); }
+
     /// <summary>Grows with every key and click of the user, the hotkey aside. The same number
     /// later means nothing has happened in between.</summary>
     public int Activity => Volatile.Read(ref _activity);
@@ -375,6 +378,7 @@ public sealed class AutoFixEngine : IDisposable
                     else _selection.MouseUp(m.pt.X, m.pt.Y);
                 }
             }
+            if (msg == NativeMethods.WM_RBUTTONDOWN) lock (_gate) _selection.MenuOpened();
             // A click usually moves the caret.
             if (msg is NativeMethods.WM_LBUTTONDOWN or NativeMethods.WM_RBUTTONDOWN
                     or NativeMethods.WM_MBUTTONDOWN or NativeMethods.WM_XBUTTONDOWN)
@@ -838,7 +842,7 @@ public sealed class AutoFixEngine : IDisposable
         // selected after the caret, and the first Backspace would only delete it.
         bool addressBar = App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
 
-        if (!KeystrokeReplacer.SendReplacement(removed.Length, inserted, boundaryVk, deleteFirst: addressBar))
+        if (!KeystrokeReplacer.SendReplacement(removed.Length, inserted, boundaryVk, dropSuggestion: addressBar))
             return false;
 
         LanguageManager.Switch(other.Hkl);
@@ -882,7 +886,7 @@ public sealed class AutoFixEngine : IDisposable
 
         string inserted = fix + tail;
         bool addressBar = App.Enforcer?.LastGuess == FocusedField.AddressBarKind;
-        if (!KeystrokeReplacer.SendReplacement(shown.Length, inserted, boundaryVk, deleteFirst: addressBar))
+        if (!KeystrokeReplacer.SendReplacement(shown.Length, inserted, boundaryVk, dropSuggestion: addressBar))
             return false;
 
         Interlocked.Increment(ref _fixCount);
@@ -1019,7 +1023,7 @@ public sealed class AutoFixEngine : IDisposable
         string text = alt + new string(' ', trailing);
         AfterKeysReleased(() =>
         {
-            KeystrokeReplacer.SendReplacement(back, text, deleteFirst: addressBar);
+            KeystrokeReplacer.SendReplacement(back, text, dropSuggestion: addressBar);
             LanguageManager.Switch(to);
         }, () =>
         {
