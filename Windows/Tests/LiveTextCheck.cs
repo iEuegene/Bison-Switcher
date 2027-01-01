@@ -2,7 +2,8 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Text;
 using System.Windows;
-using System.Windows.Controls;
+using Clipboard = System.Windows.Clipboard;
+using TextBox = System.Windows.Controls.TextBox;
 using Kright.Native;
 using Kright.Services;
 
