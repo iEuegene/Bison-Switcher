@@ -69,6 +69,36 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DMyAppVersion=$v" installer\BisonSwitcher.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # What WinGet and the in-app update do: silent install, silent update, silent uninstall.
+      - name: Installer, silently
+        run: |
+          $setup = "installer\output\BisonSwitcherSetup.exe"
+          $exe = "$env:LOCALAPPDATA\Programs\BisonSwitcher\BisonSwitcher.exe"
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $task = 'Bison Switcher (admin)'
+          function Autostart { (Get-ItemProperty $run -ErrorAction SilentlyContinue).BisonSwitcher }
+          function Silent($file) {
+            $p = Start-Process $file '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
+            if (-not $p.WaitForExit(180000)) { throw "$file hangs" }
+            if ($p.ExitCode) { throw "$file exited with $($p.ExitCode)" }
+          }
+          Silent $setup
+          if (-not (Test-Path $exe)) { throw 'not installed' }
+          if (-not (Autostart)) { throw 'first install: no autostart' }
+          Start-Sleep 8
+          if (-not (Get-Process BisonSwitcher -ErrorAction SilentlyContinue)) { throw 'the app is not running after the install' }
+          Remove-ItemProperty $run BisonSwitcher
+          Silent $setup
+          if (Autostart) { throw 'the update switched autostart back on' }
+          Start-Sleep 8
+          if (@(Get-Process BisonSwitcher -ErrorAction SilentlyContinue).Count -ne 1) { throw 'expected one running copy after the update' }
+          schtasks /Create /F /TN $task /TR "$exe" /SC ONCE /ST 00:00 | Out-Null
+          Silent "$env:LOCALAPPDATA\Programs\BisonSwitcher\unins000.exe"
+          Start-Sleep 3
+          if (Test-Path $exe) { throw 'the exe is still there after uninstall' }
+          if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { throw 'the admin task is still there after uninstall' }
+          'install, update and uninstall: OK'
+
       - name: Name the portable build
         run: Copy-Item publish-ua\BisonSwitcher.exe publish-ua\BisonSwitcherPortable.exe
 

@@ -4,7 +4,7 @@
 ; Per-user install: no admin rights, no UAC prompt.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.9.0"
+  #define MyAppVersion "1.13.2"
 #endif
 #define MyAppName "Bison Switcher"
 #define MyAppExeName "BisonSwitcher.exe"
@@ -81,8 +81,10 @@ Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment:
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
+; Not on a silent update: it would switch autostart back on for those who turned it off in
+; the app, and start a second, normal copy next to the admin-mode task.
 ; Same autostart entry the app's own "Запускати разом з Windows" toggle uses.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BisonSwitcher"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BisonSwitcher"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: startup; Check: MaySetAutostart
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
@@ -94,6 +96,22 @@ const
   BrandInk    = $0032201B;  { #1B2032 as BGR }
   BrandOrange = $001F9AFF;  { #FF9A1F }
   BrandMuted = $00606060;
+  AdminTask = 'Bison Switcher (admin)';  { the same name as in StartupManager.cs }
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B1505A17-C4E2-4F7B-9A3D-2E8F6C1B5A90}_is1';
+
+var
+  FirstInstall: Boolean;
+
+function InitializeSetup(): Boolean;
+begin
+  FirstInstall := not RegKeyExists(HKCU, UninstallKey);
+  Result := True;
+end;
+
+function MaySetAutostart(): Boolean;
+begin
+  Result := FirstInstall or not WizardSilent();
+end;
 
 procedure StopRunningApp();
 var
@@ -166,10 +184,21 @@ begin
     'Нічого не надсилає в інтернет і не записує набраний текст. У полях паролів вимикається повністю.');
 end;
 
-function InitializeUninstall(): Boolean;
+{ Admin mode leaves a task that starts the exe with the highest rights. Once the exe is gone,
+  anything put in its place would get those rights, so the task has to go too. }
+procedure RemoveAdminTask();
+var
+  Code: Integer;
+  Tool, Args: String;
 begin
-  StopRunningApp();
-  Result := True;
+  Tool := ExpandConstant('{sys}\schtasks.exe');
+  if not Exec(Tool, '/Query /TN "' + AdminTask + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    Exit;
+  Args := '/Delete /F /TN "' + AdminTask + '"';
+  if Exec(Tool, Args, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Exit;
+  if not UninstallSilent() then
+    ShellExec('runas', Tool, Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -177,7 +206,12 @@ var
   SettingsDir: String;
 begin
   if CurUninstallStep = usUninstall then
+  begin
+    { Here and not earlier: until now the user could still say no. }
+    StopRunningApp();
+    RemoveAdminTask();
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'BisonSwitcher');
+  end;
 
   if CurUninstallStep = usPostUninstall then
   begin
