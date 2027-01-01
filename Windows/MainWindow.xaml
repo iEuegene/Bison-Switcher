@@ -627,7 +627,7 @@
                             <DockPanel LastChildFill="False">
                                 <StackPanel DockPanel.Dock="Top">
                                     <TextBlock Style="{StaticResource H2}" Text="Виправити вручну"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Міняє розкладку останнього слова. Ще раз: повертає." Margin="0,2,0,12"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Міняє розкладку останнього слова або виділеного. Ще раз: повертає." Margin="0,2,0,12"/>
                                 </StackPanel>
                                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
                                     <Border Style="{StaticResource KeyCap}">
@@ -912,7 +912,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource H2}" Text="Хоткей ручного виправлення"/>
-                                    <TextBlock Style="{StaticResource RowDesc}" Text="Переписує останнє слово в іншій розкладці. Ще раз: повертає."/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Переписує останнє слово або виділений текст в іншій розкладці. Ще раз: повертає."/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Border Style="{StaticResource KeyCap}">
@@ -923,6 +923,18 @@
                             </Grid>
                             <TextBlock Style="{StaticResource RowDesc}" Text="Можна комбінацію з Ctrl чи Alt або окрему клавішу: PageUp, PageDown, Insert, Pause, F1–F24." Margin="0,10,0,0"/>
                             <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Status}" Foreground="#FFB0A3" Visibility="Collapsed"/>
+                            <Border Style="{StaticResource Divider}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Подвійний Shift"/>
+                                    <TextBlock Style="{StaticResource RowDesc}" Text="Два швидкі натискання роблять те саме, що хоткей. П'ять поспіль Windows сприймає як увімкнення залипання клавіш."/>
+                                </StackPanel>
+                                <CheckBox x:Name="DoubleShiftCheck" Grid.Column="1" Style="{StaticResource Toggle}" AutomationProperties.Name="Подвійний Shift" Click="DoubleShiftCheck_Click"/>
+                            </Grid>
                         </StackPanel>
                     </ContentControl>
                     <ContentControl Style="{StaticResource Card}">

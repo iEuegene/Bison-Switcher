@@ -54,6 +54,8 @@ public sealed class AutoFixEngine : IDisposable
     private bool _caps, _capsDown;
     private bool _mixed;        // ...because the layout was changed in the middle of it
     private IntPtr _wordHkl;    // layout the current word is being typed in
+    private readonly DoubleTap _doubleShift = new();
+    private int _activity;
     private PrevWord? _prev;    // previous short word, for "z ghbdsn" → "я привіт"
     private char _lastChar;     // last printable character typed (current layout)
     private bool _capPending;   // next letter starts a sentence → make it upper-case
@@ -73,6 +75,13 @@ public sealed class AutoFixEngine : IDisposable
     private readonly Dictionary<IntPtr, string> _langCache = new();
     private readonly System.Windows.Threading.Dispatcher _ui;
     private volatile Lists _lists;
+
+    /// <summary>Two quick Shift taps, if switched on. Raised on the UI thread.</summary>
+    public event Action? DoubleShift;
+
+    /// <summary>Grows with every key and click of the user, the hotkey aside. The same number
+    /// later means nothing has happened in between.</summary>
+    public int Activity => Volatile.Read(ref _activity);
 
     /// <summary>"uk" or "ru": the Cyrillic language the user typed last.</summary>
     public string CyrillicContext => _cyrillic;
@@ -279,6 +288,7 @@ public sealed class AutoFixEngine : IDisposable
     }
 
     private const int FieldChangeGraceMs = 1500;
+    private const int WM_MOUSEMOVE = 0x0200;
 
     /// <summary>Rebuild the word-list snapshot. Call on the UI thread after the
     /// lists or exclusions change.</summary>
@@ -329,6 +339,11 @@ public sealed class AutoFixEngine : IDisposable
         if (nCode >= 0)
         {
             int msg = (int)wParam;
+            if (msg != WM_MOUSEMOVE)
+            {
+                lock (_gate) _doubleShift.Cancel();
+                Interlocked.Increment(ref _activity);
+            }
             if (msg == NativeMethods.WM_MOUSEWHEEL && App.Scroller is { } scroller)
             {
                 try
@@ -391,8 +406,16 @@ public sealed class AutoFixEngine : IDisposable
         if (vk is NativeMethods.VK_SHIFT or NativeMethods.VK_LSHIFT or NativeMethods.VK_RSHIFT)
         {
             _shift = down;
+            if (_doubleShift.OnShift(down, k.time, ModifierHeld()) && AppSettings.Current.DoubleShiftEnabled)
+            {
+                var fg = App.AppEnforcer;
+                fg.RefreshCurrent();
+                // In a game Shift is a control, in a remote desktop it belongs to the other side.
+                if (fg.CurrentPause is null) _ui.InvokeAsync(() => DoubleShift?.Invoke());
+            }
             return false;
         }
+        if (down) _doubleShift.Cancel();
         // Caps Lock toggle tracked here: GetKeyState on a thread that never gets
         // keyboard focus doesn't follow the toggle reliably. Auto-repeat ignored.
         if (vk == NativeMethods.VK_CAPITAL)
@@ -423,6 +446,7 @@ public sealed class AutoFixEngine : IDisposable
         // pressing it right after an auto-fix can undo that fix (TryUndoLast).
         // FixFocusedLayout resets the word buffer itself.
         if (IsHotkeyKey(vk)) return false;
+        Interlocked.Increment(ref _activity);
 
         // Shortcuts (Ctrl+V, Alt+Tab, AltGr letters…) change text in ways we can't
         // track: drop the word and wait for the next clean boundary.
@@ -1071,6 +1095,9 @@ public sealed class AutoFixEngine : IDisposable
         _langCache[hkl] = l;
         return l;
     }
+
+    /// <summary>The same rules for selected text.</summary>
+    public AutoFixOptions CurrentOptions => Options(_lists);
 
     private static AutoFixOptions Options(Lists lists) => AppSettings.Current.AutoFixSensitivity switch
     {

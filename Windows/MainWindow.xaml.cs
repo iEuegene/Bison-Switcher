@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => { if (IsVisible && !_recording) RefreshHotkeyStatus(); };
         AutoLangCheck.IsChecked = App.Enforcer.Enabled;
         AddressBarCheck.IsChecked = App.Enforcer.AddressBarEnabled;
+        DoubleShiftCheck.IsChecked = AppSettings.Current.DoubleShiftEnabled;
         RefreshRussian();
         IsVisibleChanged += (_, _) => { if (IsVisible) RefreshRussian(); };
 
@@ -650,6 +651,12 @@ public partial class MainWindow : Window
 
     private void AutoLangCheck_Click(object sender, RoutedEventArgs e)
         => App.Enforcer.Enabled = AutoLangCheck.IsChecked == true;
+
+    private void DoubleShiftCheck_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.DoubleShiftEnabled = DoubleShiftCheck.IsChecked == true;
+        AppSettings.Save();
+    }
 
     private void AddressBarCheck_Click(object sender, RoutedEventArgs e)
         => App.Enforcer.AddressBarEnabled = AddressBarCheck.IsChecked == true;

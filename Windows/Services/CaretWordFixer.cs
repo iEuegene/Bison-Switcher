@@ -15,6 +15,9 @@ namespace Kright.Services;
 /// deleted with Backspace and typed again in the other layout. Works in editors
 /// that UI Automation can't read (Notepad++/Scintilla) and never touches the rest
 /// of the text, unlike rewriting the whole field value. The clipboard is restored.
+///
+/// Before that Ctrl+C alone is tried: if it copies something, that is the user's
+/// selection, and the selection is converted instead (<see cref="SelectionConverter"/>).
 /// </summary>
 public static class CaretWordFixer
 {
@@ -79,7 +82,7 @@ public static class CaretWordFixer
         if (Interlocked.Exchange(ref _busy, 1) == 1) return true;
         try
         {
-            var done = new TaskCompletionSource<(string Word, string Converted)?>(
+            var done = new TaskCompletionSource<(string Word, string Converted, bool Learn)?>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
@@ -90,13 +93,13 @@ public static class CaretWordFixer
             thread.Start();
 
             if (await done.Task is not { } r) return false;
-            UserWords.LearnFromHotkey(r.Word, r.Converted);
+            if (r.Learn) UserWords.LearnFromHotkey(r.Word, r.Converted);
             return true;
         }
         finally { Volatile.Write(ref _busy, 0); }
     }
 
-    private static (string, string)? Fix()
+    private static (string, string, bool)? Fix()
     {
         // The hotkey's own modifiers would turn Shift+Home into Ctrl+Shift+Home.
         var sw = Stopwatch.StartNew();
@@ -106,20 +109,29 @@ public static class CaretWordFixer
             Thread.Sleep(10);
         }
 
+        if (TakeBack()) return ("", "", false);
+
+        var (selected, readOnly) = InspectSelection();
         var saved = SaveClipboard();
         uint seq = NativeMethods.GetClipboardSequenceNumber();
 
-        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
-        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_C, false, (ushort)NativeMethods.VK_CONTROL);
-
-        // The target app copies asynchronously; wait for its text.
-        string? line = null;
-        sw.Restart();
-        while (line is null && sw.ElapsedMilliseconds < 500)
+        // With nothing selected most apps copy nothing, and this wait is the price of
+        // asking: short if UI Automation already said there is no selection.
+        string? text = Copy(selected switch { true => 500, false => 60, _ => 200 });
+        bool isSelection = text is { Length: > 0 } && (selected == true || !IsWholeLineCopy(text));
+        if (isSelection || selected == true)
         {
-            Thread.Sleep(5);
-            if (NativeMethods.GetClipboardSequenceNumber() != seq) line = ReadClipboardText();
+            // Text on a web page can be selected but not edited, and keys typed there are
+            // the site's shortcuts.
+            try { return isSelection && !readOnly && ReplaceSelection(text!) ? ("", "", false) : null; }
+            finally
+            {
+                if (NativeMethods.GetClipboardSequenceNumber() != seq) RestoreClipboard(saved);
+            }
         }
+
+        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_HOME, true, (ushort)NativeMethods.VK_SHIFT);
+        string? line = Copy(500);
 
         // The line is selected on screen right now, and any key typed over it would
         // wipe it. So finish with the text first; the clipboard, which may be held
@@ -131,8 +143,105 @@ public static class CaretWordFixer
         }
     }
 
+    /// <summary>Ctrl+C, then the text it put on the clipboard; null if there was none in time.
+    /// The target app copies asynchronously.</summary>
+    private static string? Copy(int waitMs)
+    {
+        uint seq = NativeMethods.GetClipboardSequenceNumber();
+        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_C, false, (ushort)NativeMethods.VK_CONTROL);
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < waitMs)
+        {
+            Thread.Sleep(5);
+            if (NativeMethods.GetClipboardSequenceNumber() != seq && ReadClipboardText() is { } t) return t;
+        }
+        return null;
+    }
+
+    /// <summary>Code editors answer Ctrl+C without a selection with the whole current line,
+    /// line break included. That is not something the user selected.</summary>
+    internal static bool IsWholeLineCopy(string text) =>
+        text.EndsWith('\n') && text.IndexOf('\n') == text.Length - 1;
+
+    /// <summary>Whether the focused field has selected text (null = can't tell) and whether it
+    /// is known to be read-only. A busy app must not hold the hotkey, hence the time limit.</summary>
+    private static (bool? Selected, bool ReadOnly) InspectSelection()
+    {
+        var ask = Task.Run<(bool?, bool)>(() =>
+        {
+            try
+            {
+                var el = System.Windows.Automation.AutomationElement.FocusedElement;
+                if (el is null) return (null, false);
+                bool readOnly = el.TryGetCurrentPattern(System.Windows.Automation.ValuePattern.Pattern, out var v)
+                                && ((System.Windows.Automation.ValuePattern)v).Current.IsReadOnly;
+                if (!el.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern, out var p)) return (null, readOnly);
+                var ranges = ((System.Windows.Automation.TextPattern)p).GetSelection();
+                return (ranges.Any(r => r.GetText(1).Length > 0), readOnly);
+            }
+            catch { return (null, false); }
+        });
+        return ask.Wait(250) ? ask.Result : (null, false);
+    }
+
+    /// <summary>The last converted selection, so that a second press puts it back.</summary>
+    private sealed record Done(string Before, string After, bool Pasted, IntPtr Window, int Activity,
+                               IntPtr FromHkl, IntPtr ToHkl);
+    private static Done? _done;
+
+    /// <summary>Typing is used up to this length, pasting above it.</summary>
+    private const int MaxTyped = 200;
+
+    private static bool ReplaceSelection(string text)
+    {
+        var options = App.AutoFix.CurrentOptions;
+        var r = SelectionConverter.Convert(text, w => LayoutConverter.ConvertWord(w) is { } s
+            ? new Flipped(s.Converted, s.FromLang, s.ToLang, s.ToHkl) : null, options, WordRanks.Embedded);
+        if (r is not { } done) return false;
+
+        var from = LanguageManager.CurrentHkl();
+        // A typed line break would send the message in a chat, and a typed tab would leave
+        // the field; such text is pasted.
+        bool paste = text.Length > MaxTyped || text.Any(c => char.IsControl(c) || char.IsSurrogate(c));
+        if (paste ? !Paste(done.Text) : !KeystrokeReplacer.SendReplacement(0, done.Text)) return false;
+        if (done.ToHkl != IntPtr.Zero) LanguageManager.Switch(done.ToHkl);
+        _done = new Done(text, done.Text, paste, NativeMethods.GetForegroundWindow(), App.AutoFix.Activity, from, done.ToHkl);
+        return true;
+    }
+
+    /// <summary>The hotkey again right after a selection was converted: put the text back.</summary>
+    private static bool TakeBack()
+    {
+        var d = _done;
+        _done = null;
+        if (d is null || d.Window != NativeMethods.GetForegroundWindow() || d.Activity != App.AutoFix.Activity) return false;
+        if (d.Pasted)
+            KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_Z, false, (ushort)NativeMethods.VK_CONTROL);
+        else
+        {
+            KeystrokeReplacer.SendReplacement(d.After.Length, d.Before);
+            _done = d with { Before = d.After, After = d.Before, FromHkl = d.ToHkl, ToHkl = d.FromHkl };
+        }
+        if (d.FromHkl != IntPtr.Zero) LanguageManager.Switch(d.FromHkl);
+        return true;
+    }
+
+    /// <summary>The caller puts the user's clipboard back afterwards.</summary>
+    private static bool Paste(string text)
+    {
+        var data = new System.Windows.DataObject();
+        data.SetData(System.Windows.DataFormats.UnicodeText, text);
+        // Keeps this temporary text out of Win+V, cloud sync and clipboard managers.
+        data.SetData("ExcludeClipboardContentFromMonitorProcessing", new System.IO.MemoryStream(new byte[4]), false);
+        try { System.Windows.Clipboard.SetDataObject(data, true); }
+        catch { return false; }
+        KeystrokeReplacer.SendChord((ushort)NativeMethods.VK_V, false, (ushort)NativeMethods.VK_CONTROL);
+        Thread.Sleep(400); // the app reads the clipboard in its own time and never says when
+        return true;
+    }
+
     /// <summary>Drops the selection and retypes the last word of the line.</summary>
-    private static (string, string)? Replace(string line)
+    private static (string, string, bool)? Replace(string line)
     {
         // Shift+Home selects one line, but some apps copy it with a line break.
         int nl = line.LastIndexOfAny(new[] { '\r', '\n' });
@@ -147,7 +256,7 @@ public static class CaretWordFixer
 
         KeystrokeReplacer.CollapseAndReplace(word.Length + trailing.Length, s.Converted + trailing);
         if (s.ToHkl != IntPtr.Zero) LanguageManager.Switch(s.ToHkl);
-        return (word, s.Converted);
+        return (word, s.Converted, true);
     }
 
     private static bool AnyModifierDown()

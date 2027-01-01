@@ -78,6 +78,7 @@ public partial class App : Application
         Scroller.Start();
 
         AutoFix = new AutoFixEngine();
+        AutoFix.DoubleShift += FixFocusedLayout;
         AutoFix.Start();
         AutoFix.Undone += word => ShowInfoBalloon("Більше не виправлятиму",
             $"\"{word}\" додано в \"Не виправляти\". Прибрати можна на сторінці \"Словник\".");
@@ -281,8 +282,9 @@ public partial class App : Application
         // Blind mode: never read or touch a password field.
         if (Privacy?.Sensitive == true) { SystemSounds.Beep.Play(); return; }
 
-        // The caret was moved (mouse, arrows) or the text was typed earlier: convert
-        // only the word right before the caret, never the whole field.
+        // Something is selected, or the caret was moved (mouse, arrows), or the text was
+        // typed earlier: convert the selection or else the word right before the caret,
+        // never the whole field.
         AutoFix.Reset();
         if (CaretWordFixer.ForegroundIsConsole())
         {
